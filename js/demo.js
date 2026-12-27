@@ -33,11 +33,16 @@ export async function start() {
     return id;
   };
   await db.exec(`insert into app.invites (code, admin) values ('START', true)`);
+  // Kim, Mira und Emre kennen sich schon von einem frueheren Treffen
+  const together = l => db.query(`with e as (insert into app.events (host, category, district, place, starts_at, ends_at, decide_at, min_n, max_n, spontaneous, status, purged)
+    values (null, 'walk', 'list', '', now() - interval '50 days', now() - interval '49 days', now() - interval '50 days', 3, 6, false, 'done', true) returning id)
+    insert into app.members (event, person, role, joined_at, present, verdict) select e.id, p, 'guest', now() - interval '51 days', true, 'present' from e, unnest($1::uuid[]) p`, [l]);
   const kim = await add('Kim', ['food', 'games', 'walk'], 'nordstadt', 'hhxxx', true);
   const mira = await add('Mira', ['culture', 'coffee', 'outdoor'], 'lindenmitte', 'hhhxxxxx');
   const emre = await add('Emre', ['sport', 'food', 'music'], 'list', 'xxx-xx');
   const sofie = await add('Sofie', ['games', 'learn', 'bar'], 'suedstadt', 'x');
   const paul = await add('Paul', ['walk', 'music'], 'mitte', '');
+  await together([kim, mira, emre]);
   const at = (day, h, m = 0) => { const d = new Date(); d.setDate(d.getDate() + day); d.setHours(h, m, 0, 0); return d; };
   const make = async (host, category, district, place, starts, minutes, min_n, max_n, traits, guests, welcome = '', more = {}) => {
     const id = await call(host, 'create_event', { category, traits, district, place, starts: starts.toISOString(), minutes, min_n, max_n, welcome, ...more });

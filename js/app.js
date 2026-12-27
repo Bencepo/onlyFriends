@@ -28,11 +28,11 @@ const ask = (h, p, ok, no = t('back')) => new Promise(res => {
   let v = false; $('#ok').onclick = () => { v = true; dlg.close(); }; dlg.addEventListener('answer', () => res(v), { once: true });
 });
 
-/* Jede Figur ist ein Mensch, jeder gestrichelte Kreis ein freier Platz, kräftig bis zur Mindestzahl */
+/* Jede Figur ist ein Mensch (bunt: du und wen du schon getroffen hast, gestrichelt: noch fremd), jeder gestrichelte Kreis ein freier Platz, kräftig bis zur Mindestzahl */
 const tone = c => 'c' + Object.keys(CATS).indexOf(c) % 3, icon = c => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${CATS[c]?.[2] ?? ''}</svg>`;
 function crew(e, people) {
   return `<div class="crew ${people && e.max > 10 ? 'many' : ''}" role="img" aria-label="${esc(t('seats', e))}">${Array.from({ length: e.max }, (_, i) => { const p = people?.[i];
-    return i >= e.n ? `<i class="${i < e.min ? 'min' : ''}"></i>` : p ? `<span class="${p.present ? 'here' : ''}">${fig(i)}</span>` : fig(i); }).join('')}</div>`;
+    return i >= e.n ? `<i class="${i < e.min ? 'min' : ''}"></i>` : p ? `<span class="${p.present ? 'here' : ''}">${fig(i, !p.known)}</span>` : fig(i, i >= (e.known ?? 0)); }).join('')}</div>`;
 }
 function state(e) {
   const now = api.now();
@@ -57,7 +57,7 @@ const looks = () => `<div class="looks" role="group" aria-label="${t('look')}">$
 let seen = null;
 async function previewBox() {
   if (!invite || !api.open) return ''; if (seen?.code !== invite) seen = { code: invite, l: await api.open('preview', { code: invite }).catch(() => []) ?? [] };
-  return seen.l.length ? `<div class="stack"><h3>${t('preview_h')}</h3>${seen.l.map(e => `<div class="ev ${tone(e.category)}"><div class="top"><h3>${esc(cat(e.category))}</h3>${icon(e.category)}</div><p class="meta" style="margin-bottom:0">${esc(when(e.starts))}, ${esc(DISTRICTS[e.district])}<br>${esc(t('seats', e))}</p></div>`).join('')}</div>` : '';
+  return seen.l.length ? `<div class="stack"><h3>${t('preview_h')}</h3>${seen.l.map(e => `<div class="ev ${tone(e.category)}"><div class="top"><h3>${esc(cat(e.category))}</h3>${icon(e.category)}</div><p class="meta">${esc(when(e.starts))}, ${esc(DISTRICTS[e.district])}</p>${crew(e)}<p class="meta" style="margin-bottom:0">${esc(t(e.n === 1 ? 'wait_1' : 'wait', e))}</p></div>`).join('')}</div>` : '';
 }
 async function wishBox() {
   const l = await api.rpc('wishes'), by = Object.fromEntries(l.map(w => [w.category, w])), go = l.filter(w => w.n >= 3);
@@ -75,7 +75,7 @@ const backTo = h => `<a class="link" href="#${h}" style="text-decoration:none">$
 const views = {
   async auth() {
     const up = authMode === 'signup';
-    return `<div class="land"><div class="poster"><h1>${t('tagline')}</h1>${scene()}</div><div class="stack">${invite && up ? `<h2>${t('invited')}</h2>` : ''}<p>${t('intro')}</p>${up ? await previewBox() : ''}
+    return `<div class="land"><div class="poster">${scene()}<h1>${t('tagline')}</h1></div><div class="stack">${invite && up ? `<h2>${t('invited')}</h2>` : ''}<p>${t('intro')}</p>${up ? await previewBox() : ''}
     <form data-form="auth"><label class="f">${t('email')}<input id="em" name="email" type="email" autocomplete="email" required></label><label class="f">${t('password')}<input id="pw" name="password" type="password" minlength="8" autocomplete="${up ? 'new' : 'current'}-password" required></label>
     <button class="btn">${t(up ? 'signup' : 'login')}</button></form><button class="link" data-do="mode">${t(up ? 'to_login' : 'to_signup')}</button>${langs()}${looks()}<details><summary class="link">${t('privacy')}</summary><p>${t('privacy_p')}</p>${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</details></div></div>`;
   },
@@ -137,10 +137,13 @@ const views = {
     else if (!m && live && before && e.n < e.max) b.push(`<button class="btn wide" data-do="join">${t('join')}</button>`);
     if (m) b.push(`<a class="btn alt wide" href="#c-${esc(e.id)}" style="text-decoration:none">${ic.chat}${t('chat_open')}</a>`);
     const after = m?.present && now > ms(e.ends) && ['on', 'done'].includes(e.status);
-    const person = (p, i) => `<div class="person"><span class="ava ${p.present ? 'here' : ''}">${fig(i)}</span><div class="nm"><b>${esc(p.name)}</b>${p.role !== 'guest' ? ` <span class="pill" style="background:var(--card)">${t(p.role)}</span>` : ''}<small>${esc(p.verdict ? t('v_' + p.verdict) : p.present ? t('is_here') : p.objected ? t('says_here') : p.offered ? t('co_offered') : score(p.score))}</small></div>
+    const odd = P.filter(p => !p.known).length, met = P.filter(p => p.present && p.id !== me.id).length;
+    const mood = !m || !['open', 'on', 'done'].includes(e.status) ? null : after ? met ? [t('no_strangers'), t(e.met === 1 ? 'met_1' : 'met', { n: e.met })] : null
+      : doorOpen && m.present ? [t('here', { n: P.filter(p => p.present).length, all: e.n }), odd ? t('color_in') : ''] : now < ms(e.ends) && odd ? [t(odd === 1 ? 'odd_1' : 'odd', { n: odd }), t('odd_p')] : null;
+    const person = (p, i) => `<div class="person"><span class="ava ${p.present ? 'here' : ''}">${fig(i, !p.known)}</span><div class="nm"><b>${esc(p.name)}</b>${p.role !== 'guest' ? ` <span class="pill" style="background:var(--card)">${t(p.role)}</span>` : ''}<small>${esc(p.verdict ? t('v_' + p.verdict) : p.present ? t('is_here') : p.objected ? t('says_here') : p.offered ? t('co_offered') : score(p.score))}</small></div>
       ${p.id === me.id ? '' : `${after && p.present ? `<button class="btn small ${p.again ? '' : 'alt'}" aria-pressed="${p.again}" data-do="again" data-p="${esc(p.id)}" data-v="${p.again ? '' : 1}">${t(p.mutual ? 'again_both' : 'again')}</button>` : ''}${reviewing && !p.present && lead ? `<button class="btn alt small" style="background:var(--bg)" data-do="confirm" data-p="${esc(p.id)}">${t('confirm')}</button>` : reviewing && !p.present && p.objected && !lead ? p.vouched ? `<span class="soft">${t('confirmed')}</span>` : `<button class="btn small" data-do="vouch" data-p="${esc(p.id)}">${t('confirm')}</button>` : ''}
       ${host && before && live && p.role === 'guest' && !p.offered ? `<button class="link" data-do="offer" data-p="${esc(p.id)}">${t('make_co')}</button>` : ''}${e.purged ? '' : `<button class="link" data-do="report" data-p="${esc(p.id)}" data-n="${esc(p.name)}" aria-label="${esc(t('report_h', p))}">${ic.flag}</button>`}`}</div>`;
-    return `${backTo(m ? 'mine' : 'feed')}<div class="two"><div class="stack"><div class="hero ${tone(e.category)}">${icon(e.category)}${crew(e, e.people)}</div></div><div class="stack"><div><h1>${esc(cat(e.category))}</h1><div class="row" style="gap:6px;margin-top:10px"><span class="pill ${c}" style="${c ? '' : 'background:var(--card)'}">${esc(s)}</span>${e.spontaneous ? `<span class="pill y">${t('spont')}</span>` : ''}${tags(e).replaceAll('class="pill"', 'class="pill" style="background:var(--card)"')}<span class="soft">${esc(t('seats', e))}</span></div>
+    return `${backTo(m ? 'mine' : 'feed')}<div class="two"><div class="stack"><div class="hero ${tone(e.category)}">${icon(e.category)}${crew(e, e.people)}${mood ? `<h2>${esc(mood[0])}</h2>${mood[1] ? `<p>${esc(mood[1])}</p>` : ''}` : ''}</div></div><div class="stack"><div><h1>${esc(cat(e.category))}</h1><div class="row" style="gap:6px;margin-top:10px"><span class="pill ${c}" style="${c ? '' : 'background:var(--card)'}">${esc(s)}</span>${e.spontaneous ? `<span class="pill y">${t('spont')}</span>` : ''}${tags(e).replaceAll('class="pill"', 'class="pill" style="background:var(--card)"')}<span class="soft">${esc(t('seats', e))}</span></div>
       <div class="facts"><div>${ic.clock}<span>${esc(when(e.starts))} – ${time(e.ends)}${e.status === 'open' ? `<br><span class="soft">${esc(t('decide', { t: when(e.decide) }))}</span>` : e.status === 'on' && !doorOpen && now < ms(e.starts) ? `<br><span class="soft">${esc(t('door_soon', { t: time(ms(e.starts) - 18e5) }))}</span>` : ''}</span></div>
       <div>${ic.pin}<span>${esc(DISTRICTS[e.district])}${e.place ? `<br><b>${esc(e.place)}</b>` : m ? '' : `<br><span class="soft">${t('place_hidden')}</span>`}</span></div>
       ${e.traits.length ? `<div>${ic.info}<span>${e.traits.map(x => esc(trait(x))).join(', ')}</span></div>` : ''}${!m && e.host ? `<div>${ic.me}<span>${t('host')}: <b>${esc(e.host.name)}</b><br><span class="soft">${esc(score(e.host.score))}</span></span></div>` : ''}</div></div>
@@ -159,7 +162,7 @@ const views = {
     return `<div style="max-width:640px;margin:auto" class="form"><div class="row" style="gap:16px"><span class="ava" style="width:84px;height:94px">${figOf(me.id)}</span><div><h1>${esc(me.name)}</h1><p class="soft">${esc(score(me.score))}${me.score.hosted ? `<br>${esc(t('hosted', { n: me.score.hosted }))}` : ''}</p></div></div>
     ${me.admin ? `<a class="btn butter" href="#admin" style="text-decoration:none">${ic.shield}${t('admin')}</a>` : ''}
     <form data-form="profile"><label class="f">${t('district')}<select id="p-d" name="district">${opts(DISTRICTS, me.district)}</select></label><fieldset><legend>${t('interests')}</legend>${catChips('checkbox', 'interests', me.interests)}</fieldset><button class="btn">${t('save')}</button></form>
-    <div class="box"><h2>${t('friends_h')}</h2>${c.friends.map(p => `<div class="person"><span class="ava">${figOf(p.id)}</span><div class="nm"><b>${esc(p.name)}</b></div><button class="link" data-do="unfriend" data-p="${esc(p.id)}">${t('remove')}</button></div>`).join('') || `<p>${t('friends_none')}</p>`}</div>
+    <div class="box"><h2>${t('friends_h')}</h2>${c.met ? `<p><b>${esc(t(c.met === 1 ? 'met_1' : 'met', { n: c.met }))}</b></p>` : ''}${c.friends.map(p => `<div class="person"><span class="ava">${figOf(p.id)}</span><div class="nm"><b>${esc(p.name)}</b></div><button class="link" data-do="unfriend" data-p="${esc(p.id)}">${t('remove')}</button></div>`).join('') || `<p>${t('friends_none')}</p>`}</div>
     ${c.admin ? '' : `<div class="box"><h2>${t('own_inv')}</h2><p>${esc(t('own_inv_p', { n: c.to_go }))}</p>${c.codes.length ? `<div class="codes">${c.codes.map(codeRow).join('')}</div>` : ''}</div>`}
     ${await pushBox()}<div class="stack"><h2>${t('look')}</h2>${looks()}</div><div class="stack"><h2>${t('language')}</h2>${langs()}</div><div class="box"><h2>${t('rules_h')}</h2><a class="link" href="#rules" style="justify-self:start">${t('rules_btn')}</a></div><div class="box"><h2>${t('privacy')}</h2><p>${t('privacy_p')}</p>${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</div>
     <div class="row">${api.demo ? '' : `<button class="link" data-do="logout">${t('logout')}</button>`}<button class="link" data-do="del">${t('del')}</button></div></div>`;

@@ -162,6 +162,14 @@ create or replace function app.held(e app.events) returns int language sql stabl
 create or replace function app.mutual(a uuid, b uuid) returns boolean language sql stable as $$
   select exists (select 1 from app.likes x join app.likes y on y.person = x.other and y.other = x.person where x.person = a and x.other = b) $$;
 
+-- Kennen sich zwei? Erst wenn beide beim selben Treffen eingecheckt waren.
+create or replace function app.known(a uuid, b uuid) returns boolean language sql stable as $$
+  select exists (select 1 from app.members x join app.members y on y.event = x.event
+    where x.person = a and y.person = b and x.present and y.present and x.left_at is null and y.left_at is null) $$;
+create or replace function app.met(who uuid) returns int language sql stable as $$
+  select count(distinct y.person)::int from app.members x join app.members y on y.event = x.event and y.person <> x.person
+    where x.person = who and x.present and y.present and x.left_at is null and y.left_at is null $$;
+
 create or replace function app.cancel(e uuid, why text) returns void language sql as $$
   update app.events set status = 'cancelled', reason = why, closed_at = app.now()
   where id = e and status in ('open','on') $$;
@@ -207,6 +215,7 @@ create or replace function app.card(e app.events, me uuid) returns jsonb languag
     'spontaneous', e.spontaneous, 'status', e.status, 'reason', e.reason, 'host_ok', e.host_ok, 'purged', e.purged,
     'repeats', e.repeats, 'held', app.held(e), 'for_me', app.active(e.id) + case when app.is_new(me) then 0 else app.held(e) end < e.max_n,
     'host', (select jsonb_build_object('id', p.id, 'name', p.name, 'score', app.score(p.id)) from app.profiles p where p.id = e.host),
+    'known', case when m.person is not null and m.left_at is null then (select count(*) from app.members k where k.event = e.id and k.left_at is null and (k.person = me or app.known(me, k.person))) else 0 end,
     'place', case when m.person is not null and m.left_at is null then e.place end,
     'me', case when m.person is not null then jsonb_build_object('role', m.role, 'offered', m.offered, 'go', m.go,
         'left', m.left_at is not null, 'late', m.left_late, 'present', m.present, 'objected', m.objected, 'verdict', m.verdict) end)
@@ -288,12 +297,13 @@ begin
   if m.person is not null and m.left_at is null then
     j := j || jsonb_build_object(
       'people', (select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'role', x.role, 'offered', x.offered,
-          'go', x.go, 'present', x.present, 'objected', x.objected, 'verdict', x.verdict, 'score', app.score(p.id),
+          'known', p.id = me or app.known(me, p.id), 'go', x.go, 'present', x.present, 'objected', x.objected, 'verdict', x.verdict, 'score', app.score(p.id),
           'vouches', (select count(*) from app.vouches v where v.event = e.id and v.person = p.id),
           'again', exists (select 1 from app.likes l where l.person = me and l.other = p.id), 'mutual', app.mutual(me, p.id),
           'vouched', exists (select 1 from app.vouches v where v.event = e.id and v.person = p.id and v.by_person = me))
           order by (x.role = 'host') desc, (x.role = 'cohost') desc, x.joined_at)
         from app.members x join app.profiles p on p.id = x.person where x.event = e.id and x.left_at is null),
+      'met', app.met(me),
       'welcome', case when not m.welcomed and m.role = 'guest' and app.now() < e.ends_at then nullif(e.welcome, '') end);
     update app.members x set welcomed = true where x.event = e.id and x.person = me and not x.welcomed;
   end if;
@@ -596,7 +606,7 @@ begin
   while not boss and made < came / 2 and open < 3 loop
     insert into app.invites (code, created_by) values (app.new_code(), me); made := made + 1; open := open + 1;
   end loop;
-  return jsonb_build_object('admin', boss, 'to_go', 2 - came % 2,
+  return jsonb_build_object('admin', boss, 'met', app.met(me), 'to_go', 2 - came % 2,
     'friends', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name) order by p.name) from app.likes l join app.profiles p on p.id = l.other
       where l.person = me and p.banned_at is null and app.mutual(me, p.id)), '[]'),
     'codes', case when boss then '[]' else coalesce((select jsonb_agg(i.code order by i.created_at) from app.invites i where i.created_by = me and i.used_at is null), '[]') end);
