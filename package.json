@@ -1,1 +1,1 @@
-{"name":"onlyfriends","private":true,"type":"module","scripts":{"test":"node tests/rules.test.mjs"},"devDependencies":{"@electric-sql/pglite":"0.6.4"}}
+{"name":"onlyfriends","private":true,"type":"module","scripts":{"version-stamp":"node tests/version.mjs","test":"node tests/version.mjs check && node tests/rules.test.mjs"},"devDependencies":{"@electric-sql/pglite":"0.6.4"}}
