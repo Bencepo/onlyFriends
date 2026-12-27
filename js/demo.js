@@ -39,20 +39,22 @@ export async function start() {
   const sofie = await add('Sofie', ['games', 'learn', 'bar'], 'suedstadt', 'x');
   const paul = await add('Paul', ['walk', 'music'], 'mitte', '');
   const at = (day, h, m = 0) => { const d = new Date(); d.setDate(d.getDate() + day); d.setHours(h, m, 0, 0); return d; };
-  const make = async (host, category, district, place, starts, minutes, min_n, max_n, traits, guests, welcome = '') => {
-    const id = await call(host, 'create_event', { category, traits, district, place, starts: starts.toISOString(), minutes, min_n, max_n, welcome });
+  const make = async (host, category, district, place, starts, minutes, min_n, max_n, traits, guests, welcome = '', more = {}) => {
+    const id = await call(host, 'create_event', { category, traits, district, place, starts: starts.toISOString(), minutes, min_n, max_n, welcome, ...more });
     for (const g of guests) await call(g, 'join_event', { event: id }); return id;
   };
   const soon = new Date(Math.ceil((Date.now() + 2 * 36e5) / 18e5) * 18e5);
   await make(mira, 'coffee', 'lindenmitte', 'Café am Markt, Tisch hinten links', soon, 90, 3, 6, ['english', 'sober'], [emre, sofie], 'Schön, dass du kommst! Ich trage einen gelben Schal.');
-  const g = await make(kim, 'games', 'nordstadt', 'Gemeinschaftsraum, Klingel „Spiele“', at(3, 19), 180, 4, 8, ['beginners', 'free'], [mira, emre, paul], 'Bring gern ein Spiel mit. Snacks sind da.');
+  const g = await make(kim, 'games', 'nordstadt', 'Gemeinschaftsraum, Klingel „Spiele“', at(3, 19), 180, 4, 8, ['beginners', 'free'], [mira, emre, paul], 'Bring gern ein Spiel mit. Snacks sind da.', { repeats: 7 });
   await call(mira, 'say', { event: g, body: 'Ich bringe ein Kartenspiel für sechs mit.', relevant: false });
   await call(emre, 'say', { event: g, body: 'Und ich Limo.', relevant: false });
   await call(kim, 'say', { event: g, body: 'Bitte unten klingeln, die Haustür ist abends zu.', relevant: true });
-  await make(emre, 'sport', 'list', 'Sportpark, Treffpunkt Eingang', at(4, 18, 30), 90, 6, 12, ['outside', 'beginners', 'free'], [paul]);
+  await make(emre, 'sport', 'list', 'Sportpark, Treffpunkt Eingang', at(4, 18, 30), 90, 6, 12, ['outside', 'beginners', 'free'], [paul], '', { fresh: true });
   await make(mira, 'culture', 'mitte', 'Museum, vor der Kasse', at(5, 14), 150, 3, 5, ['english', 'access'], [kim, sofie]);
   await make(sofie, 'learn', 'suedstadt', 'Bibliothek, 1. Stock', at(6, 17), 120, 3, 4, ['english', 'free'], []);
   await make(paul, 'walk', 'herrenhausen', 'Haupteingang am Garten', at(8, 11), 120, 4, 15, ['outside', 'dogs', 'free'], [mira, emre, kim]);
+  for (const [p, l] of [[mira, ['bar', 'music']], [emre, ['bar']], [paul, ['bar', 'food']]]) for (const category of l) await call(p, 'wish', { category, yes: true });
+  await db.query('insert into app.likes values ($1, $2, now()), ($2, $1, now())', [kim, emre]);
   who = kim;
   return {
     demo: true, people, loggedIn: () => !!who, now: () => Date.now() + shift,

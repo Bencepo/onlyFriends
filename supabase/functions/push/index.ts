@@ -21,6 +21,10 @@ const TEXT: Record<string, [string, string]> = {
   low: ['Es fehlen noch Leute. Soll es trotzdem stattfinden?', 'Not enough people yet. Go ahead anyway?'],
   soon: ['Gleich geht es los. Einchecken nicht vergessen.', 'Starting soon. Remember to check in.'],
   missing: ['Dein Check-in fehlt. Warst du da? Dann leg jetzt Einspruch ein.', 'Your check-in is missing. Were you there? Then dispute it now.'],
+  round: ['Nächste Runde: {t}. Bist du wieder dabei?', 'Next round: {t}. Are you in again?'], round_host: ['Die nächste Runde steht: {t}. Passt der Termin nicht, sag ihn ab.', 'Your next round is set: {t}. Cancel it if the date does not work.'],
+  friend: ['{n} plant ein Treffen: {t}.', '{n} is planning a meetup: {t}.'], again: ['Du und {n}: Beide gern wieder.', 'You and {n} would both like to meet again.'],
+  after: ['Schön, dass du da warst. Wen möchtest du wiedersehen?', 'Glad you were there. Who would you like to meet again?'],
+  wish: ['Drei Leute haben Lust darauf. Wer macht den Anfang?', 'Three people are up for this. Who gets it started?'],
   report: ['Neue Meldung in der Verwaltung.', 'New report in the admin area.'],
 };
 
@@ -38,10 +42,10 @@ async function send(k: any, s: any, r: any) {
   const l = s.lang === 'en' ? 1 : 0;
   const t = r.starts_at && new Intl.DateTimeFormat(l ? 'en-GB' : 'de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(r.starts_at);
   const payload = JSON.stringify({
-    title: CATS[r.category]?.[l] ?? 'OnlyFriends',
+    title: CATS[r.kind === 'wish' ? r.name : r.category]?.[l] ?? 'OnlyFriends',
     body: TEXT[r.kind][l].replace('{n}', r.name ?? '').replace('{t}', t ?? ''),
-    url: r.kind === 'report' ? '#admin' : !r.event ? '#profile' : (['chat', 'relevant'].includes(r.kind) ? '#c-' : '#e-') + r.event,
-    tag: `${r.kind}-${r.event ?? ''}-${['joined', 'left'].includes(r.kind) ? r.id : ''}`,
+    url: r.kind === 'wish' ? '#new-' + r.name : r.kind === 'report' ? '#admin' : !r.event ? '#profile' : (['chat', 'relevant'].includes(r.kind) ? '#c-' : '#e-') + r.event,
+    tag: `${r.kind}-${r.event ?? ''}-${['joined', 'left', 'again', 'wish'].includes(r.kind) ? r.id : ''}`,
   });
   const q = webpush.generateRequestDetails({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload,
     { TTL: 21600, urgency: 'high', vapidDetails: { subject: APP, publicKey: k.public_key, privateKey: k.private_key } });

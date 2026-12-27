@@ -41,29 +41,41 @@ function state(e) {
   if (now > ms(e.ends)) return ['y', t('review')];
   if (now >= ms(e.starts)) return ['r', t('running')];
   if (e.status === 'on') return ['r', t('on')];
-  if (e.n >= e.max) return ['r', t('full')];
+  if (e.n >= e.max || e.for_me === false) return ['r', t('full')];
   return e.n < e.min ? ['', t('need', { k: e.min - e.n })] : ['', t('enough')];
 }
+const tags = e => (e.repeats ? `<span class="pill">${t('rep_' + e.repeats)}</span>` : '') + (e.held && ['open', 'on'].includes(e.status) ? `<span class="pill">${esc(t('held', { n: e.held }))}</span>` : '');
 function card(e) {
   const [c, s] = state(e), fit = !e.me && me.interests.includes(e.category);
   return `<a class="ev ${tone(e.category)}" href="#e-${esc(e.id)}"><div class="top"><h3>${esc(cat(e.category))}</h3>${icon(e.category)}</div><p class="meta">${esc(when(e.starts))}, ${esc(DISTRICTS[e.district])}</p>${crew(e)}
-  <div class="row" style="gap:6px"><span class="pill ${c}">${esc(s)}</span>${e.spontaneous && e.status !== 'done' && e.status !== 'cancelled' ? `<span class="pill y">${t('spont')}</span>` : ''}${e.me && !e.me.left ? `<span class="pill">${t(e.me.role === 'host' ? 'hosting' : 'joined')}</span>` : fit ? `<span class="pill">${t('for_you')}</span>` : ''}</div></a>`;
+  <div class="row" style="gap:6px"><span class="pill ${c}">${esc(s)}</span>${e.spontaneous && e.status !== 'done' && e.status !== 'cancelled' ? `<span class="pill y">${t('spont')}</span>` : ''}${tags(e)}${e.me && !e.me.left ? `<span class="pill">${t(e.me.role === 'host' ? 'hosting' : 'joined')}</span>` : fit ? `<span class="pill">${t('for_you')}</span>` : ''}</div></a>`;
 }
 const opts = (o, sel) => Object.entries(o).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(v)}</option>`).join('');
 const catChips = (type, name, on) => `<div class="chips">${Object.keys(CATS).map(k => `<label><input type="${type}" name="${name}" value="${k}" ${on.includes(k) ? 'checked' : ''}><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${CATS[k][2]}</svg>${esc(cat(k))}</span></label>`).join('')}</div>`;
 const langs = () => `<div class="chips" role="group" aria-label="${t('language')}">${[['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => `<label><input type="radio" name="lang" value="${k}" ${lang === k ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>`;
 const looks = () => `<div class="looks" role="group" aria-label="${t('look')}">${Object.entries(LOOKS).map(([k, n]) => `<label class="${k}"><input type="radio" name="look" value="${k}" ${look === k ? 'checked' : ''}><span>${scene(k)}${n[lang === 'de' ? 0 : 1]}</span></label>`).join('')}</div>`;
+let seen = null;
+async function previewBox() {
+  if (!invite || !api.open) return ''; if (seen?.code !== invite) seen = { code: invite, l: await api.open('preview', { code: invite }).catch(() => []) ?? [] };
+  return seen.l.length ? `<div class="stack"><h3>${t('preview_h')}</h3>${seen.l.map(e => `<div class="ev ${tone(e.category)}"><div class="top"><h3>${esc(cat(e.category))}</h3>${icon(e.category)}</div><p class="meta" style="margin-bottom:0">${esc(when(e.starts))}, ${esc(DISTRICTS[e.district])}<br>${esc(t('seats', e))}</p></div>`).join('')}</div>` : '';
+}
+async function wishBox() {
+  const l = await api.rpc('wishes'), by = Object.fromEntries(l.map(w => [w.category, w])), go = l.filter(w => w.n >= 3);
+  return `<div class="stack" style="margin-top:28px"><h2 style="text-align:center">${t('wish_h')}</h2>${go.map(w => `<div class="box hot"><p><b>${esc(t('wish_go', { n: w.n, c: cat(w.category) }))}</b></p><a class="btn small" style="text-decoration:none;justify-self:start" href="#new-${esc(w.category)}">${t('wish_btn')}</a></div>`).join('')}<p class="soft" style="text-align:center">${t('wish_p')}</p>
+  <div class="chips" style="justify-content:center">${Object.keys(CATS).map(k => `<button class="wish ${by[k]?.mine ? 'on' : ''}" aria-pressed="${!!by[k]?.mine}" data-do="wish" data-c="${k}" data-v="${by[k]?.mine ? '' : 1}">${icon(k)}${esc(cat(k))}${by[k] ? `<b>${by[k].n}</b>` : ''}</button>`).join('')}</div></div>`;
+}
 const pushHidden = () => { try { return !!localStorage.getItem('of-push-later'); } catch { return false; } };
 async function pushBox(short) {
   const s = api.demo ? 'demo' : await pushState(); if (short && (pushHidden() || !['off', 'install'].includes(s))) return '';
   return `<div class="box ${short ? 'hot' : ''}" ${short ? 'style="margin:16px 0"' : ''}><h2>${t('push_h')}</h2><p>${t({ on: 'push_is_on', off: 'push_p' }[s] ?? 'push_' + s)}</p>${s === 'off' || short ? `<div class="row">${s === 'off' ? `<button class="btn small" data-do="pushOn">${t('push_btn')}</button>` : ''}${short ? `<button class="btn alt small" data-do="pushLater">${t('push_later')}</button>` : ''}</div>` : s === 'on' ? `<button class="link" style="justify-self:start" data-do="pushOff">${t('push_stop')}</button>` : ''}</div>`;
 }
+const codeRow = c => `<div class="person"><button data-do="copy" data-v="${esc(c)}">${esc(c)}</button><button class="btn small" data-do="invShare" data-v="${esc(c)}">${t('inv_share')}</button></div>`;
 const backTo = h => `<a class="link" href="#${h}" style="text-decoration:none">${ic.back}${t('back')}</a>`;
 
 const views = {
   async auth() {
     const up = authMode === 'signup';
-    return `<div class="land"><div class="poster"><h1>${t('tagline')}</h1>${scene()}</div><div class="stack">${invite && up ? `<h2>${t('invited')}</h2>` : ''}<p>${t('intro')}</p>
+    return `<div class="land"><div class="poster"><h1>${t('tagline')}</h1>${scene()}</div><div class="stack">${invite && up ? `<h2>${t('invited')}</h2>` : ''}<p>${t('intro')}</p>${up ? await previewBox() : ''}
     <form data-form="auth"><label class="f">${t('email')}<input id="em" name="email" type="email" autocomplete="email" required></label><label class="f">${t('password')}<input id="pw" name="password" type="password" minlength="8" autocomplete="${up ? 'new' : 'current'}-password" required></label>
     <button class="btn">${t(up ? 'signup' : 'login')}</button></form><button class="link" data-do="mode">${t(up ? 'to_login' : 'to_signup')}</button>${langs()}${looks()}<details><summary class="link">${t('privacy')}</summary><p>${t('privacy_p')}</p>${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</details></div></div>`;
   },
@@ -89,20 +101,21 @@ const views = {
     const all = (await api.rpc('feed')).filter(e => ms(e.starts) > api.now() && ['open', 'on'].includes(e.status));
     const l = all.filter(e => (!filter.d || e.district === filter.d) && (!filter.c || e.category === filter.c));
     return `<h1>${t('feed_h')}</h1>${await pushBox(true)}<div class="bar"><select id="f-d" aria-label="${t('district')}"><option value="">${t('all_d')}</option>${opts(DISTRICTS, filter.d)}</select><select id="f-c" aria-label="${t('c_what')}"><option value="">${t('all_c')}</option>${opts(Object.fromEntries(Object.keys(CATS).map(k => [k, cat(k)])), filter.c)}</select></div>
-    ${l.length ? `<div class="list">${l.map(card).join('')}</div>` : `<div class="none"><p>${t('empty_feed')}</p><a class="btn" href="#new" style="text-decoration:none">${t('create')}</a></div>`}`;
+    ${l.length ? `<div class="list">${l.map(card).join('')}</div>` : `<div class="none"><p>${t('empty_feed')}</p><a class="btn" href="#new" style="text-decoration:none">${t('create')}</a></div>`}${await wishBox()}`;
   },
   async mine() {
     const l = (await api.rpc('feed')).filter(e => e.me && !e.me.left), up = l.filter(e => ms(e.ends) + 864e5 > api.now() && ['open', 'on'].includes(e.status)), old = l.filter(e => !up.includes(e)).reverse();
     return `<h1>${t('mine')}</h1>${l.length ? '' : `<div class="none" style="margin-top:18px"><p>${t('empty_mine')}</p><a class="btn" href="#feed" style="text-decoration:none">${t('discover')}</a></div>`}
     ${up.length ? `<h2 class="group">${t('upcoming')}</h2><div class="list">${up.map(card).join('')}</div>` : ''}${old.length ? `<h2 class="group">${t('past')}</h2><div class="list">${old.map(card).join('')}</div>` : ''}`;
   },
-  async new() {
+  async new(c) {
     const d = new Date(api.now() + 864e5 * 2); d.setHours(19, 0, 0, 0); const p = x => String(x).padStart(2, '0');
     const v = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T19:00`;
-    return `<form data-form="create" style="max-width:640px;margin:auto"><h1>${t('create')}</h1><fieldset><legend>${t('c_what')}</legend>${catChips('radio', 'category', ['food'])}</fieldset>
+    return `<form data-form="create" style="max-width:640px;margin:auto"><h1>${t('create')}</h1><fieldset><legend>${t('c_what')}</legend>${catChips('radio', 'category', [c || 'food'])}</fieldset>
     <label class="f">${t('c_when')}<input id="n-s" name="starts" type="datetime-local" value="${v}" required></label><label class="f">${t('c_long')}<select id="n-l" name="minutes">${[60, 90, 120, 180, 240, 360].map(m => `<option value="${m}" ${m === 120 ? 'selected' : ''}>${t('hours', { n: (m / 60).toLocaleString(lang) })}</option>`).join('')}</select></label><p id="spont" class="pill y" style="justify-self:start" hidden>${t('c_spont')}</p>
     <label class="f">${t('district')}<select id="n-d" name="district">${opts(DISTRICTS, me.district)}</select></label><label class="f">${t('c_place')}<input id="n-p" name="place" required minlength="3" maxlength="120" placeholder="${t('c_place_ph')}"></label>
     <div><div class="half"><label class="f">${t('c_min')}<input id="n-min" name="min_n" type="number" inputmode="numeric" min="3" max="30" value="3" required></label><label class="f">${t('c_max')}<input id="n-max" name="max_n" type="number" inputmode="numeric" min="3" max="30" value="6" required></label></div><p class="soft" style="margin-top:6px">${t('c_people')}</p></div>
+    <label class="f">${t('c_repeat')}<select id="n-r" name="repeats">${[0, 7, 14, 28].map(x => `<option value="${x}">${t('rep_' + x)}</option>`).join('')}</select></label><label class="check"><input type="checkbox" id="n-f" name="fresh" checked>${t('c_fresh')}</label>
     <fieldset><legend>${t('c_traits')}</legend><div class="chips">${Object.keys(TRAITS).map(k => `<label><input type="checkbox" name="traits" value="${k}"><span>${esc(trait(k))}</span></label>`).join('')}</div></fieldset>
     <label class="f">${t('c_welcome')}<textarea id="n-w" name="welcome" maxlength="300"></textarea></label><button class="btn">${t('c_go')}</button></form>`;
   },
@@ -120,17 +133,19 @@ const views = {
     if (doorOpen && m && !lead && !m.present) b.push(`<div class="box hot"><h2>${t('checkin_h')}</h2><p>${t('checkin_p')}</p><form data-form="checkin" class="row" style="display:flex"><input id="k" name="code" class="grow" style="flex:1 1 130px;width:auto" inputmode="numeric" autocomplete="off" pattern="[0-9 ]{6,7}" maxlength="7" required aria-label="${t('digits')}" placeholder="${t('digits')}"><button class="btn">${t('checkin')}</button></form>${api.demo ? '' : `<button class="btn alt" data-do="scan">${t('scan')}</button>`}</div>`);
     if (m?.present && e.status === 'on' && !lead) b.push(`<div class="box"><p><b>${t('checked')}</b></p></div>`);
     if (m && !m.present && e.status === 'on' && now > ms(e.ends)) b.push(m.objected ? `<div class="box"><p>${t('objected')}</p></div>` : `<div class="box hot"><h2>${t('missing_h')}</h2><p>${esc(t('missing_p', { t: when(ms(e.ends) + 864e5) }))}</p><button class="btn small" data-do="object">${t('object')}</button></div>`);
-    if (!m && live && before && e.n < e.max) b.push(`<button class="btn wide" data-do="join">${t('join')}</button>`);
+    if (!m && live && before && e.n < e.max && e.for_me === false) b.push(`<div class="box"><p>${t('held_p')}</p></div>`);
+    else if (!m && live && before && e.n < e.max) b.push(`<button class="btn wide" data-do="join">${t('join')}</button>`);
     if (m) b.push(`<a class="btn alt wide" href="#c-${esc(e.id)}" style="text-decoration:none">${ic.chat}${t('chat_open')}</a>`);
+    const after = m?.present && now > ms(e.ends) && ['on', 'done'].includes(e.status);
     const person = (p, i) => `<div class="person"><span class="ava ${p.present ? 'here' : ''}">${fig(i)}</span><div class="nm"><b>${esc(p.name)}</b>${p.role !== 'guest' ? ` <span class="pill" style="background:var(--card)">${t(p.role)}</span>` : ''}<small>${esc(p.verdict ? t('v_' + p.verdict) : p.present ? t('is_here') : p.objected ? t('says_here') : p.offered ? t('co_offered') : score(p.score))}</small></div>
-      ${p.id === me.id ? '' : `${reviewing && !p.present && lead ? `<button class="btn alt small" style="background:var(--bg)" data-do="confirm" data-p="${esc(p.id)}">${t('confirm')}</button>` : reviewing && !p.present && p.objected && !lead ? p.vouched ? `<span class="soft">${t('confirmed')}</span>` : `<button class="btn small" data-do="vouch" data-p="${esc(p.id)}">${t('confirm')}</button>` : ''}
+      ${p.id === me.id ? '' : `${after && p.present ? `<button class="btn small ${p.again ? '' : 'alt'}" aria-pressed="${p.again}" data-do="again" data-p="${esc(p.id)}" data-v="${p.again ? '' : 1}">${t(p.mutual ? 'again_both' : 'again')}</button>` : ''}${reviewing && !p.present && lead ? `<button class="btn alt small" style="background:var(--bg)" data-do="confirm" data-p="${esc(p.id)}">${t('confirm')}</button>` : reviewing && !p.present && p.objected && !lead ? p.vouched ? `<span class="soft">${t('confirmed')}</span>` : `<button class="btn small" data-do="vouch" data-p="${esc(p.id)}">${t('confirm')}</button>` : ''}
       ${host && before && live && p.role === 'guest' && !p.offered ? `<button class="link" data-do="offer" data-p="${esc(p.id)}">${t('make_co')}</button>` : ''}${e.purged ? '' : `<button class="link" data-do="report" data-p="${esc(p.id)}" data-n="${esc(p.name)}" aria-label="${esc(t('report_h', p))}">${ic.flag}</button>`}`}</div>`;
-    return `${backTo(m ? 'mine' : 'feed')}<div class="two"><div class="stack"><div class="hero ${tone(e.category)}">${icon(e.category)}${crew(e, e.people)}</div></div><div class="stack"><div><h1>${esc(cat(e.category))}</h1><div class="row" style="gap:6px;margin-top:10px"><span class="pill ${c}" style="${c ? '' : 'background:var(--card)'}">${esc(s)}</span>${e.spontaneous ? `<span class="pill y">${t('spont')}</span>` : ''}<span class="soft">${esc(t('seats', e))}</span></div>
+    return `${backTo(m ? 'mine' : 'feed')}<div class="two"><div class="stack"><div class="hero ${tone(e.category)}">${icon(e.category)}${crew(e, e.people)}</div></div><div class="stack"><div><h1>${esc(cat(e.category))}</h1><div class="row" style="gap:6px;margin-top:10px"><span class="pill ${c}" style="${c ? '' : 'background:var(--card)'}">${esc(s)}</span>${e.spontaneous ? `<span class="pill y">${t('spont')}</span>` : ''}${tags(e).replaceAll('class="pill"', 'class="pill" style="background:var(--card)"')}<span class="soft">${esc(t('seats', e))}</span></div>
       <div class="facts"><div>${ic.clock}<span>${esc(when(e.starts))} – ${time(e.ends)}${e.status === 'open' ? `<br><span class="soft">${esc(t('decide', { t: when(e.decide) }))}</span>` : e.status === 'on' && !doorOpen && now < ms(e.starts) ? `<br><span class="soft">${esc(t('door_soon', { t: time(ms(e.starts) - 18e5) }))}</span>` : ''}</span></div>
       <div>${ic.pin}<span>${esc(DISTRICTS[e.district])}${e.place ? `<br><b>${esc(e.place)}</b>` : m ? '' : `<br><span class="soft">${t('place_hidden')}</span>`}</span></div>
       ${e.traits.length ? `<div>${ic.info}<span>${e.traits.map(x => esc(trait(x))).join(', ')}</span></div>` : ''}${!m && e.host ? `<div>${ic.me}<span>${t('host')}: <b>${esc(e.host.name)}</b><br><span class="soft">${esc(score(e.host.score))}</span></span></div>` : ''}</div></div>
-      ${b.join('')}${P.length ? `<div><h2>${t('who')}</h2>${P.map(person).join('')}</div>` : ''}
-      <div class="row">${live && before ? `<button class="link" data-do="share">${ic.link}${t('share')}</button>` : ''}${m && live && before ? `<button class="link" data-do="${host ? 'cancel' : 'leave'}" data-late="${soon ? 1 : ''}">${t(host ? 'cancel_ev' : 'leave')}</button>` : ''}</div></div></div>`;
+      ${b.join('')}${after && P.some(p => p.present && p.id !== me.id) ? `<div class="box hot"><h2>${t('again_h')}</h2><p>${t('again_p')}</p></div>` : ''}${P.length ? `<div><h2>${t('who')}</h2>${P.map(person).join('')}</div>` : ''}
+      <div class="row">${live && before ? `<button class="link" data-do="share">${ic.link}${t('share')}</button>` : ''}${m && live && before ? `<button class="link" data-do="${host ? 'cancel' : 'leave'}" data-late="${soon ? 1 : ''}">${t(host ? 'cancel_ev' : 'leave')}</button>` : ''}${host && live && e.repeats ? `<button class="link" data-do="endRound">${t('end_round')}</button>` : ''}</div></div></div>`;
   },
   async chat(id) {
     const [e, l] = await Promise.all([api.rpc('event_detail', { event: id }), api.rpc('chat', { event: id })]); view.e = e; greet(e);
@@ -140,16 +155,19 @@ const views = {
     ${e.purged || over ? '' : `<form class="send" data-form="say"><div class="row"><input id="say" name="body" class="grow" maxlength="500" required autocomplete="off" aria-label="${t('write')}" placeholder="${t('write')}"><button class="btn">${t('send')}</button></div>${lead ? `<label class="check"><input type="checkbox" id="rel" name="relevant">${t('relevant')}</label>` : ''}</form>`}`;
   },
   async profile() {
+    const c = await api.rpc('circle');
     return `<div style="max-width:640px;margin:auto" class="form"><div class="row" style="gap:16px"><span class="ava" style="width:84px;height:94px">${figOf(me.id)}</span><div><h1>${esc(me.name)}</h1><p class="soft">${esc(score(me.score))}${me.score.hosted ? `<br>${esc(t('hosted', { n: me.score.hosted }))}` : ''}</p></div></div>
     ${me.admin ? `<a class="btn butter" href="#admin" style="text-decoration:none">${ic.shield}${t('admin')}</a>` : ''}
     <form data-form="profile"><label class="f">${t('district')}<select id="p-d" name="district">${opts(DISTRICTS, me.district)}</select></label><fieldset><legend>${t('interests')}</legend>${catChips('checkbox', 'interests', me.interests)}</fieldset><button class="btn">${t('save')}</button></form>
+    <div class="box"><h2>${t('friends_h')}</h2>${c.friends.map(p => `<div class="person"><span class="ava">${figOf(p.id)}</span><div class="nm"><b>${esc(p.name)}</b></div><button class="link" data-do="unfriend" data-p="${esc(p.id)}">${t('remove')}</button></div>`).join('') || `<p>${t('friends_none')}</p>`}</div>
+    ${c.admin ? '' : `<div class="box"><h2>${t('own_inv')}</h2><p>${esc(t('own_inv_p', { n: c.to_go }))}</p>${c.codes.length ? `<div class="codes">${c.codes.map(codeRow).join('')}</div>` : ''}</div>`}
     ${await pushBox()}<div class="stack"><h2>${t('look')}</h2>${looks()}</div><div class="stack"><h2>${t('language')}</h2>${langs()}</div><div class="box"><h2>${t('rules_h')}</h2><a class="link" href="#rules" style="justify-self:start">${t('rules_btn')}</a></div><div class="box"><h2>${t('privacy')}</h2><p>${t('privacy_p')}</p>${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</div>
     <div class="row">${api.demo ? '' : `<button class="link" data-do="logout">${t('logout')}</button>`}<button class="link" data-do="del">${t('del')}</button></div></div>`;
   },
   async admin() {
     const a = await api.rpc('admin_overview');
-    return `${backTo('profile')}<div class="two"><div class="stack"><h1>${t('admin')}</h1><p>${esc(t('people', { n: a.people }))}</p><h2>${t('invites')}</h2><p class="soft">${t('inv_p')}</p><div class="codes">${a.invites.map(c => `<div class="person"><button data-do="copy" data-v="${esc(c)}">${esc(c)}</button><button class="btn small" data-do="invShare" data-v="${esc(c)}">${t('inv_share')}</button></div>`).join('')}</div><button class="btn" data-do="invite" style="justify-self:start">${t('new_invite')}</button></div>
-    <div class="stack"><h2>${t('reports')}</h2>${a.reports.map(r => `<div class="box"><h3>${esc(r.person)}: ${t('r_' + r.reason)}</h3><p class="soft">${esc(cat(r.category))}, ${esc(day(r.starts))}${r.reporter ? ', ' + esc(t('by', { name: r.reporter })) : ''}</p>${r.messages.length ? r.messages.map(m => `<p class="msg" style="background:var(--bg)">${esc(m)}</p>`).join('') : `<p>${t('no_msgs')}</p>`}<div class="row"><button class="btn small" data-do="ban" data-r="${esc(r.id)}">${t('ban')}</button><button class="btn alt small" style="background:var(--bg)" data-do="dismiss" data-r="${esc(r.id)}">${t('dismiss')}</button></div></div>`).join('') || `<p class="soft">${t('no_reports')}</p>`}</div></div>`;
+    return `${backTo('profile')}<div class="two"><div class="stack"><h1>${t('admin')}</h1><p>${esc(t('people', { n: a.people }))}</p><h2>${t('invites')}</h2><p class="soft">${t('inv_p')}</p><div class="codes">${a.invites.map(codeRow).join('')}</div><button class="btn" data-do="invite" style="justify-self:start">${t('new_invite')}</button></div>
+    <div class="stack"><h2>${t('reports')}</h2>${a.reports.map(r => `<div class="box"><h3>${esc(r.person)}: ${t('r_' + r.reason)}</h3><p class="soft">${esc(cat(r.category))}, ${esc(day(r.starts))}${r.reporter ? ', ' + esc(t('by', { name: r.reporter })) : ''}${r.inviter ? ', ' + esc(t('invited_by', { name: r.inviter })) : ''}</p>${r.messages.length ? r.messages.map(m => `<p class="msg" style="background:var(--bg)">${esc(m)}</p>`).join('') : `<p>${t('no_msgs')}</p>`}<div class="row"><button class="btn small" data-do="ban" data-r="${esc(r.id)}">${t('ban')}</button><button class="btn alt small" style="background:var(--bg)" data-do="dismiss" data-r="${esc(r.id)}">${t('dismiss')}</button></div></div>`).join('') || `<p class="soft">${t('no_reports')}</p>`}</div></div>`;
   },
 };
 const greet = e => { if (e.welcome) setTimeout(() => open(`<h2>${esc(e.host?.name)}</h2><p>${esc(e.welcome)}</p><button class="btn wide" data-do="shut">${t('close')}</button>`)); };
@@ -160,6 +178,7 @@ function route() {
   const h = location.hash.slice(1), U = '[0-9a-f-]{36}'; let m;
   if (m = h.match(new RegExp(`^e-(${U})$`))) return ['event', m[1]];
   if (m = h.match(new RegExp(`^c-(${U})$`))) return ['chat', m[1]];
+  if (m = h.match(/^new-([a-z]+)$/)) return ['new', CATS[m[1]] ? m[1] : ''];
   return [['mine', 'new', 'profile', 'rules'].includes(h) || h === 'admin' && me.admin ? h : 'feed'];
 }
 async function render(fresh = true) {
@@ -246,7 +265,9 @@ rule(d) { ruleNo = +d.n; quiz = null; if (ruleNo >= RULES.length) { ruleNo = 0; 
   async logout() { if (!api.demo) await pushOff(api).catch(() => {}); api.logout(); me = null; rulesOk = false; ruleNo = 0; quiz = null; location.hash = ''; },
   async join() { const e = view.e, free = !e.spontaneous && ms(e.starts) - api.now() > 864e5; if (!await ask(t('join_h'), free ? t('join_free', { t: when(ms(e.starts) - 864e5) }) : t('join_hard'), t('join'))) return true; await api.rpc('join_event', { event: e.id }); toast(t('joined')); },
   async leave(d) { if (!await ask(t('leave_h'), t(d.late ? 'leave_late' : 'leave_free'), t('leave'))) return true; await api.rpc('leave_event', { event: view.id }); },
-  async cancel(d) { if (!await ask(t('cancel_h'), d.late && view.e.n > 1 ? t('leave_late') : '', t('cancel_ev'))) return true; await api.rpc('cancel_event', { event: view.id }); },
+  async cancel(d) { if (!await ask(t('cancel_h'), [d.late && view.e.n > 1 ? t('leave_late') : '', view.e.repeats ? t('cancel_round') : ''].filter(Boolean).join(' '), t('cancel_ev'))) return true; await api.rpc('cancel_event', { event: view.id }); },
+  async endRound() { if (!await ask(t('end_round'), t('end_round_p'), t('end_round'))) return true; await api.rpc('end_round', { event: view.id }); },
+  wish: d => api.rpc('wish', { category: d.c, yes: !!d.v }), again: d => api.rpc('again', { event: view.id, person: d.p, yes: !!d.v }), unfriend: d => api.rpc('again', { event: null, person: d.p, yes: false }),
   answer: d => api.rpc('answer', { event: view.id, yes: !!d.v }), co: d => api.rpc('answer_cohost', { event: view.id, yes: !!d.v }),
   offer: d => api.rpc('offer_cohost', { event: view.id, person: d.p }), confirm: d => api.rpc('confirm_present', { event: view.id, person: d.p }),
   vouch: d => api.rpc('vouch', { event: view.id, person: d.p }), object: () => api.rpc('object', { event: view.id }),
@@ -264,13 +285,13 @@ rule(d) { ruleNo = +d.n; quiz = null; if (ruleNo >= RULES.length) { ruleNo = 0; 
 const forms = {
   async auth(f) { await api[authMode](f.get('email').trim(), f.get('password')); me = await api.rpc('me'); },
   async onboard(f) { me = await api.rpc('join_app', { code: f.get('code'), name: f.get('name'), interests: f.getAll('interests'), district: f.get('district'), adult: !!f.get('adult') }); await pending(); },
-  async create(f) { const id = await api.rpc('create_event', { category: f.get('category'), traits: f.getAll('traits'), district: f.get('district'), place: f.get('place'), starts: new Date(f.get('starts')).toISOString(), minutes: +f.get('minutes'), min_n: +f.get('min_n'), max_n: +f.get('max_n'), welcome: f.get('welcome') }); location.hash = 'e-' + id; return true; },
+  async create(f) { const id = await api.rpc('create_event', { category: f.get('category'), traits: f.getAll('traits'), district: f.get('district'), place: f.get('place'), starts: new Date(f.get('starts')).toISOString(), minutes: +f.get('minutes'), min_n: +f.get('min_n'), max_n: +f.get('max_n'), welcome: f.get('welcome'), fresh: !!f.get('fresh'), repeats: +f.get('repeats') }); location.hash = 'e-' + id; return true; },
   async checkin(f) { await checkin(view.id, f.get('code')); },
   async say(f, el) { await api.rpc('say', { event: view.id, body: f.get('body'), relevant: !!f.get('relevant') }); el.reset(); await render(false); $('#say')?.focus(); return true; },
   async profile(f) { me = await api.rpc('update_me', { interests: f.getAll('interests'), district: f.get('district') }); toast(t('saved')); },
 };
 let busy = false;
-async function run(fn) { if (busy) return; busy = true; try { if (await fn() !== true) await render(); } catch (e) { fail(e); if (e.code === 'no_login') { me = null; await render(); } else if (['closed', 'full'].includes(e.code)) await render(); } finally { busy = false; } }
+async function run(fn) { if (busy) return; busy = true; try { if (await fn() !== true) await render(); } catch (e) { fail(e); if (e.code === 'no_login') { me = null; await render(); } else if (['closed', 'full', 'held'].includes(e.code)) await render(); } finally { busy = false; } }
 addEventListener('click', ev => { const b = ev.target.closest('[data-do]'); if (!b) return; if (b.dataset.do === 'shut') return dlg.close(); run(() => acts[b.dataset.do](b.dataset)); });
 addEventListener('submit', ev => { ev.preventDefault(); const el = ev.target; run(() => forms[el.dataset.form](new FormData(el), el)); });
 addEventListener('change', ev => { const x = ev.target;

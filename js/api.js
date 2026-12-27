@@ -31,6 +31,7 @@ function server() {
       if (!r.ok) throw new ApiError(r.j?.message ?? '');
       return r.j;
     },
+    async open(fn, args) { const r = await post('/rest/v1/rpc/' + fn, args); if (!r.ok) throw new ApiError(r.j?.message ?? ''); return r.j; },
     async login(email, password) {
       const r = await post('/auth/v1/token?grant_type=password', { email, password });
       if (!r.ok) throw new ApiError(r.status < 500 ? 'bad_login' : ''); keep(r.j);
