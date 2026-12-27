@@ -5,17 +5,17 @@ Ohne diese Schritte läuft die App als Demo im Browser. Für den Test mit echten
 ## 1. Datenbank anlegen
 
 1. Auf supabase.com ein kostenloses Projekt anlegen, Region Frankfurt.
-2. Unter **Authentication** bei der Anmeldung per E-Mail die Option **Confirm email** ausschalten. Der kostenlose Mailversand reicht für eine Testgruppe nicht. Den Zugang regeln stattdessen die Einladungscodes.
+2. Unter **Authentication > Providers > Email** die Option **Confirm email** ausschalten. Der kostenlose Mailversand reicht für eine Testgruppe nicht. Den Zugang regeln stattdessen die Einladungscodes.
 3. Im **SQL Editor** den Inhalt von `supabase-setup.sql` einfügen und einmal ausführen. Unten erscheint dein Startcode. Notieren und nicht weitergeben: Er macht dich zum Admin.
-4. In den API-Einstellungen Projekt-URL und **publishable key** (oder anon key) kopieren. Den secret key nie verwenden.
+4. Unter **Settings > API Keys** (oder über **Connect**) Projekt-URL und **publishable key** (oder anon key) kopieren. Den secret key nie verwenden.
 
 ## 2. App verbinden
 
 In `js/config.js` URL, Key und eine Kontaktadresse eintragen.
 
-## 3. App hochladen
+## 3. App online stellen
 
-Alle Dateien auf einen Webspace mit HTTPS legen, zum Beispiel GitHub Pages. Diese drei Teile braucht der Server-Betrieb nicht: `vendor/pglite`, `js/demo.js`, `js/demo-setup.txt`.
+Im GitHub-Repo unter **Settings > Pages** bei Source **Deploy from a branch** wählen, dann `main` und `/ (root)`, speichern. Die App liegt danach unter `https://bencepo.github.io/onlyfriends/`.
 
 ## 4. Leute einladen
 
