@@ -1,4 +1,4 @@
-# OnlyFriends
+# Former Strangers
 
 Web-App für echte Treffen in kleinen Gruppen. Kein Profiltext, kein Dating: Hier zählt, dass du kommst.
 

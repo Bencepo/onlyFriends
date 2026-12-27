@@ -196,7 +196,7 @@ async function render(fresh = true) {
     last = html;
   }
   if (moved) scrollTo(0, name === 'chat' ? 1e9 : 0);
-  $('#top').innerHTML = `<div class="in"><a class="logo" href="#feed" style="text-decoration:none">${head()}OnlyFriends</a></div>`;
+  $('#top').innerHTML = `<div class="in"><a class="logo" href="#feed" style="text-decoration:none">${head()}Former Strangers</a></div>`;
   const inApp = me && !me.banned && api.loggedIn(); $('#tabs').hidden = !inApp;
   if (inApp) $('#tabs').innerHTML = `<div class="in">${[['feed', 'discover', ic.list], ['mine', 'mine', ic.mine], ['new', 'create', ic.plus], ['profile', 'profile', ic.me]].map(([h, k, i]) => `<a href="#${h}" ${name === h || h === 'profile' && ['admin', 'rules'].includes(name) ? 'aria-current="page"' : ''}>${i}${t(k)}</a>`).join('')}</div>`;
   if (api.demo) demoBar();

@@ -1,4 +1,4 @@
--- OnlyFriends: Datenbank und Regeln.
+-- Former Strangers: Datenbank und Regeln.
 -- Alle Tabellen liegen im Schema "app" und sind von aussen nicht erreichbar.
 -- Die App spricht nur mit den Funktionen im Schema "public" ganz unten.
 

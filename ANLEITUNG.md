@@ -1,4 +1,4 @@
-# OnlyFriends: Gruppentest einrichten
+# Former Strangers: Gruppentest einrichten
 
 Ohne diese Schritte läuft die App als Demo im Browser. Für den Test mit echten Leuten braucht sie eine gemeinsame Datenbank.
 

@@ -42,7 +42,7 @@ async function send(k: any, s: any, r: any) {
   const l = s.lang === 'en' ? 1 : 0;
   const t = r.starts_at && new Intl.DateTimeFormat(l ? 'en-GB' : 'de-DE', { timeZone: 'Europe/Berlin', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(r.starts_at);
   const payload = JSON.stringify({
-    title: CATS[r.kind === 'wish' ? r.name : r.category]?.[l] ?? 'OnlyFriends',
+    title: CATS[r.kind === 'wish' ? r.name : r.category]?.[l] ?? 'Former Strangers',
     body: TEXT[r.kind][l].replace('{n}', r.name ?? '').replace('{t}', t ?? ''),
     url: r.kind === 'wish' ? '#new-' + r.name : r.kind === 'report' ? '#admin' : !r.event ? '#profile' : (['chat', 'relevant'].includes(r.kind) ? '#c-' : '#e-') + r.event,
     tag: `${r.kind}-${r.event ?? ''}-${['joined', 'left', 'again', 'wish'].includes(r.kind) ? r.id : ''}`,
