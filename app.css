@@ -146,3 +146,5 @@ input:not([type=checkbox]):not([type=radio]),select{border-radius:99px;padding-i
 @keyframes von-links{from{transform:translateX(-34px)}}@keyframes von-rechts{from{transform:translateX(34px)}}@keyframes auftauchen{0%,55%{opacity:0}}
 .boot .l{animation:von-links .9s cubic-bezier(.3,1.3,.5,1)}.boot .r{animation:von-rechts .9s cubic-bezier(.3,1.3,.5,1)}.boot .z{animation:auftauchen 1.1s}
 @media(max-width:350px){.ev .duo{width:62px;height:47px;margin:0}#tabs a{font-size:11.5px;white-space:nowrap}}
+/* Ladebild: dasselbe Blau wie App-Symbol und Startbild, damit nichts umspringt */
+.boot{position:fixed;inset:0;z-index:9;min-height:0;padding:24px;background:#2b3bff;color:#fff}.boot h1{font-family:Bowlby,Impact,sans-serif;text-transform:none}
