@@ -1,5 +1,5 @@
 import { SUPABASE_URL as URL_, SUPABASE_KEY as KEY } from './config.js';
-export const isDemo = !URL_ || !KEY;
+export const isDemo = !URL_ || !KEY || new URLSearchParams(location.search).has('demo'); // ?demo zeigt die Demo
 import { ApiError } from './api-error.js';
 
 function server() {

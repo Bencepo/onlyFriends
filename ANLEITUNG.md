@@ -15,7 +15,7 @@ In `js/config.js` URL, Key und eine Kontaktadresse eintragen.
 
 ## 3. App online stellen
 
-Im GitHub-Repo unter **Settings > Pages** bei Source **Deploy from a branch** wählen, dann `main` und `/ (root)`, speichern. Die App liegt danach unter `https://bencepo.github.io/onlyfriends/`.
+Im GitHub-Repo unter **Settings > Pages** bei Source **Deploy from a branch** wählen, dann `main` und `/ (root)`, speichern. Die App liegt danach unter `https://bencepo.github.io/onlyFriends/`.
 
 ## 4. Leute einladen
 
