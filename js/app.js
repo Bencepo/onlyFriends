@@ -1,4 +1,5 @@
-import { t, has, lang, setLang, CATS, TRAITS, DISTRICTS, cat, trait } from './i18n.js';
+import { t, has, lang, setLang, CATS, TRAITS, DISTRICTS, QUIZ, cat, trait } from './i18n.js';
+import { LOOKS, look, setLook, fig, figOf, head, scene } from './look.js';
 import { CONTACT } from './config.js';
 const $ = s => document.querySelector(s), main = $('#main');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -14,7 +15,7 @@ const when = d => { const a = new Date(api.now()), b = new Date(d), n = Math.rou
 const score = s => !s?.total ? t('score_new') : t('score', s);
 const ms = d => new Date(d).getTime();
 
-let api, me = null, authMode = 'signup', timer = null, last = '', dirty = null, filter = { d: '', c: '' }, runId = 0, ruleNo = 0, rulesOk = false;
+let api, me = null, authMode = 'signup', timer = null, last = '', dirty = null, filter = { d: '', c: '' }, runId = 0, ruleNo = 0, rulesOk = false, quiz = null, invite = '';
 
 function toast(m) { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3200); }
 const fail = e => { console.error(e); toast(t(has('e_' + e.code) ? 'e_' + e.code : 'e_')); };
@@ -26,15 +27,11 @@ const ask = (h, p, ok, no = t('back')) => new Promise(res => {
   let v = false; $('#ok').onclick = () => { v = true; dlg.close(); }; dlg.addEventListener('answer', () => res(v), { once: true });
 });
 
-/* Tisch: jeder Platz ist ein Mensch, der gestrichelte Bogen zeigt die Mindestzahl */
-function table(e, people) {
-  const n = e.max, R = 46, r = Math.min(11, Math.PI * R / n * .8), at = (i, q = R) => { const a = -Math.PI / 2 + i * 2 * Math.PI / n; return [60 + q * Math.cos(a), 60 + q * Math.sin(a)].map(x => x.toFixed(1)); };
-  let s = '';
-  for (let i = 0; i < n; i++) { const [x, y] = at(i), p = people?.[i], f = i < e.n, hr = p?.present;
-    s += `<circle class="${f ? hr ? 'm' : 'f' : 's'}" cx="${x}" cy="${y}" r="${r.toFixed(1)}"/>`;
-    if (!f && i < e.min) s += `<circle class="min" cx="${x}" cy="${y}" r="${r.toFixed(1)}"/>`;
-    if (p && r > 8) s += `<text class="${hr ? 'dk' : ''}" x="${x}" y="${+y + 3.2}">${esc([...p.name][0].toUpperCase())}</text>`; }
-  return `<svg class="tbl" viewBox="0 0 120 120" role="img" aria-label="${esc(t('seats', e))}"><circle class="w" cx="60" cy="60" r="27"/><g class="ic" transform="translate(44.4 44.4) scale(1.3)">${CATS[e.category]?.[2] ?? ''}</g>${s}</svg>`;
+/* Jede Figur ist ein Mensch, jeder gestrichelte Kreis ein freier Platz, kräftig bis zur Mindestzahl */
+const tone = c => 'c' + Object.keys(CATS).indexOf(c) % 3, icon = c => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${CATS[c]?.[2] ?? ''}</svg>`;
+function crew(e, people) {
+  return `<div class="crew ${people && e.max > 10 ? 'many' : ''}" role="img" aria-label="${esc(t('seats', e))}">${Array.from({ length: e.max }, (_, i) => { const p = people?.[i];
+    return i >= e.n ? `<i class="${i < e.min ? 'min' : ''}"></i>` : p ? `<span class="${p.present ? 'here' : ''}">${fig(i)}</span>` : fig(i); }).join('')}</div>`;
 }
 function state(e) {
   const now = api.now();
@@ -48,30 +45,38 @@ function state(e) {
 }
 function card(e) {
   const [c, s] = state(e), fit = !e.me && me.interests.includes(e.category);
-  return `<a class="ev" href="#e-${esc(e.id)}">${table(e)}<div><h3>${esc(cat(e.category))}</h3><p class="meta">${esc(when(e.starts))}<br>${esc(DISTRICTS[e.district])}</p>
-  <div class="row" style="gap:6px"><span class="pill ${c}">${esc(s)}</span>${e.spontaneous && e.status !== 'done' && e.status !== 'cancelled' ? `<span class="pill y">${t('spont')}</span>` : ''}${e.me && !e.me.left ? `<span class="pill">${t(e.me.role === 'host' ? 'hosting' : 'joined')}</span>` : fit ? `<span class="pill">${t('for_you')}</span>` : ''}</div></div></a>`;
+  return `<a class="ev ${tone(e.category)}" href="#e-${esc(e.id)}"><div class="top"><h3>${esc(cat(e.category))}</h3>${icon(e.category)}</div><p class="meta">${esc(when(e.starts))}, ${esc(DISTRICTS[e.district])}</p>${crew(e)}
+  <div class="row" style="gap:6px"><span class="pill ${c}">${esc(s)}</span>${e.spontaneous && e.status !== 'done' && e.status !== 'cancelled' ? `<span class="pill y">${t('spont')}</span>` : ''}${e.me && !e.me.left ? `<span class="pill">${t(e.me.role === 'host' ? 'hosting' : 'joined')}</span>` : fit ? `<span class="pill">${t('for_you')}</span>` : ''}</div></a>`;
 }
 const opts = (o, sel) => Object.entries(o).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(v)}</option>`).join('');
 const catChips = (type, name, on) => `<div class="chips">${Object.keys(CATS).map(k => `<label><input type="${type}" name="${name}" value="${k}" ${on.includes(k) ? 'checked' : ''}><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${CATS[k][2]}</svg>${esc(cat(k))}</span></label>`).join('')}</div>`;
 const langs = () => `<div class="chips" role="group" aria-label="${t('language')}">${[['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => `<label><input type="radio" name="lang" value="${k}" ${lang === k ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>`;
+const looks = () => `<div class="looks" role="group" aria-label="${t('look')}">${Object.entries(LOOKS).map(([k, n]) => `<label class="${k}"><input type="radio" name="look" value="${k}" ${look === k ? 'checked' : ''}><span>${scene(k)}${n[lang === 'de' ? 0 : 1]}</span></label>`).join('')}</div>`;
 const backTo = h => `<a class="link" href="#${h}" style="text-decoration:none">${ic.back}${t('back')}</a>`;
 
 const views = {
   async auth() {
     const up = authMode === 'signup';
-    return `<div class="land">${table({ max: 6, min: 3, n: 4, category: 'food' })}<div class="stack"><h1>${t('tagline')}</h1><p>${t('intro')}</p>
+    return `<div class="land"><div class="poster"><h1>${t('tagline')}</h1>${scene()}</div><div class="stack">${invite && up ? `<h2>${t('invited')}</h2>` : ''}<p>${t('intro')}</p>
     <form data-form="auth"><label class="f">${t('email')}<input id="em" name="email" type="email" autocomplete="email" required></label><label class="f">${t('password')}<input id="pw" name="password" type="password" minlength="8" autocomplete="${up ? 'new' : 'current'}-password" required></label>
-    <button class="btn">${t(up ? 'signup' : 'login')}</button></form><button class="link" data-do="mode">${t(up ? 'to_login' : 'to_signup')}</button>${langs()}<details><summary class="link">${t('privacy')}</summary><p>${t('privacy_p')}</p>${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</details></div></div>`;
+    <button class="btn">${t(up ? 'signup' : 'login')}</button></form><button class="link" data-do="mode">${t(up ? 'to_login' : 'to_signup')}</button>${langs()}${looks()}<details><summary class="link">${t('privacy')}</summary><p>${t('privacy_p')}</p>${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</details></div></div>`;
   },
   async rules() {
+    if (quiz) {
+      const L = x => esc(x[lang === 'de' ? 0 : 1]), m = QUIZ.length, k = m - quiz.left.length - (quiz.pick === 0 ? -1 : 0), bar = n => `<p class="soft">${t('quiz_h')}: ${t('quiz_n', { k: n, m })}</p><div class="steps" aria-hidden="true">${QUIZ.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`;
+      if (!quiz.left.length) return `<div class="rule">${bar(m)}<div class="poster">${scene()}</div><h1>${t('quiz_done')}</h1><p>${t('quiz_done_p')}</p><button class="btn wide" data-do="quizEnd">${t(me ? 'rules_done' : 'agree')}</button></div>`;
+      const q = QUIZ[quiz.left[0]], p = quiz.pick;
+      return `<div class="rule">${bar(k)}<h2 class="q">${L(q[0])}</h2><div class="answers">${quiz.order.map(o => `<button data-do="answerQ" data-n="${o}" ${p === null ? '' : 'disabled'} class="${p === null ? '' : o === 0 && p === 0 ? 'good' : o === p ? 'bad' : ''}">${L(q[1 + o])}</button>`).join('')}</div>
+      ${p === null ? `<button class="link" data-do="rule" data-n="0">${t('rules_btn')}</button>` : `<div class="box" role="status"><p><b>${t(p === 0 ? 'quiz_ok' : 'quiz_no')}</b> ${L(q[4])}${p === 0 ? '' : ' ' + t('quiz_again')}</p></div><button class="btn wide" data-do="nextQ">${t('next')}</button>`}</div>`;
+    }
     const m = RULES.length, n = ruleNo + 1, end = n === m;
     return `<div class="rule"><p class="soft">${t('step', { n, m })}</p><div class="steps" aria-hidden="true">${RULES.map((_, i) => `<i class="${i <= ruleNo ? 'on' : ''}"></i>`).join('')}</div><div class="rule-ic">${RULES[ruleNo]}</div><h1 tabindex="-1">${t('ru' + n)}</h1><p>${t(`ru${n}_p`)}</p>
-    <button class="btn wide" data-do="rule" data-n="${n}">${t(!end ? 'got_it' : me ? 'rules_done' : 'agree')}</button>${ruleNo ? `<button class="link" data-do="rule" data-n="${ruleNo - 1}">${ic.back}${t('back')}</button>` : me ? backTo('profile') : `<button class="link" data-do="logout">${t('logout')}</button>`}${me ? '' : langs()}</div>`;
+    <button class="btn wide" data-do="rule" data-n="${n}">${t(end ? 'to_quiz' : 'got_it')}</button>${ruleNo ? `<button class="link" data-do="rule" data-n="${ruleNo - 1}">${ic.back}${t('back')}</button>` : me ? backTo('profile') : `<button class="link" data-do="logout">${t('logout')}</button>`}${me ? '' : langs()}</div>`;
   },
   async onboard() {
-    return `<form data-form="onboard" style="max-width:560px;margin:auto"><h1>${t('welcome_h')}</h1><label class="f">${t('code')}<input id="o-code" name="code" required autocapitalize="characters" autocomplete="off"></label><label class="f">${t('first')}<input id="o-name" name="name" required minlength="2" maxlength="24" autocomplete="given-name"></label>
+    return `<form data-form="onboard" style="max-width:560px;margin:auto"><h1>${t('welcome_h')}</h1><label class="f">${t('code')}<input id="o-code" name="code" value="${esc(invite)}" required autocapitalize="characters" autocomplete="off"></label><label class="f">${t('first')}<input id="o-name" name="name" required minlength="2" maxlength="24" autocomplete="given-name"></label>
     <label class="f">${t('district')}<select id="o-d" name="district">${opts(DISTRICTS, 'mitte')}</select></label><fieldset><legend>${t('interests')}</legend>${catChips('checkbox', 'interests', [])}</fieldset>
-    <label class="check"><input type="checkbox" id="o-a" name="adult" required>${t('adult')}</label><button class="btn">${t('start')}</button><button type="button" class="link" data-do="rule" data-n="0">${t('rules_btn')}</button><button type="button" class="link" data-do="logout">${t('logout')}</button></form>`;
+    <label class="check"><input type="checkbox" id="o-a" name="adult" required>${t('adult')}</label><button class="btn">${t('start')}</button><button type="button" class="link" data-do="reread">${t('rules_btn')}</button><button type="button" class="link" data-do="logout">${t('logout')}</button></form>`;
   },
   async banned() { return `<div class="none"><h1>${t('banned_h')}</h1><p>${esc(t('banned_p', { r: t('r_' + me.ban_reason) }))}</p>${CONTACT ? `<p>${esc(CONTACT)}</p>` : ''}<button class="btn alt" data-do="logout">${t('logout')}</button></div>`; },
   async feed() {
@@ -111,10 +116,10 @@ const views = {
     if (m && !m.present && e.status === 'on' && now > ms(e.ends)) b.push(m.objected ? `<div class="box"><p>${t('objected')}</p></div>` : `<div class="box hot"><h2>${t('missing_h')}</h2><p>${esc(t('missing_p', { t: when(ms(e.ends) + 864e5) }))}</p><button class="btn small" data-do="object">${t('object')}</button></div>`);
     if (!m && live && before && e.n < e.max) b.push(`<button class="btn wide" data-do="join">${t('join')}</button>`);
     if (m) b.push(`<a class="btn alt wide" href="#c-${esc(e.id)}" style="text-decoration:none">${ic.chat}${t('chat_open')}</a>`);
-    const person = p => `<div class="person"><span class="ava ${p.present ? 'here' : ''}" aria-hidden="true">${esc([...p.name][0].toUpperCase())}</span><div class="nm"><b>${esc(p.name)}</b>${p.role !== 'guest' ? ` <span class="pill" style="background:var(--card)">${t(p.role)}</span>` : ''}<small>${esc(p.verdict ? t('v_' + p.verdict) : p.present ? t('is_here') : p.objected ? t('says_here') : p.offered ? t('co_offered') : score(p.score))}</small></div>
+    const person = (p, i) => `<div class="person"><span class="ava ${p.present ? 'here' : ''}">${fig(i)}</span><div class="nm"><b>${esc(p.name)}</b>${p.role !== 'guest' ? ` <span class="pill" style="background:var(--card)">${t(p.role)}</span>` : ''}<small>${esc(p.verdict ? t('v_' + p.verdict) : p.present ? t('is_here') : p.objected ? t('says_here') : p.offered ? t('co_offered') : score(p.score))}</small></div>
       ${p.id === me.id ? '' : `${reviewing && !p.present && lead ? `<button class="btn alt small" style="background:var(--bg)" data-do="confirm" data-p="${esc(p.id)}">${t('confirm')}</button>` : reviewing && !p.present && p.objected && !lead ? p.vouched ? `<span class="soft">${t('confirmed')}</span>` : `<button class="btn small" data-do="vouch" data-p="${esc(p.id)}">${t('confirm')}</button>` : ''}
       ${host && before && live && p.role === 'guest' && !p.offered ? `<button class="link" data-do="offer" data-p="${esc(p.id)}">${t('make_co')}</button>` : ''}${e.purged ? '' : `<button class="link" data-do="report" data-p="${esc(p.id)}" data-n="${esc(p.name)}" aria-label="${esc(t('report_h', p))}">${ic.flag}</button>`}`}</div>`;
-    return `${backTo(m ? 'mine' : 'feed')}<div class="two"><div class="hero">${table(e, e.people)}</div><div class="stack"><div><h1>${esc(cat(e.category))}</h1><div class="row" style="gap:6px;margin-top:10px"><span class="pill ${c}" style="${c ? '' : 'background:var(--card)'}">${esc(s)}</span>${e.spontaneous ? `<span class="pill y">${t('spont')}</span>` : ''}<span class="soft">${esc(t('seats', e))}</span></div>
+    return `${backTo(m ? 'mine' : 'feed')}<div class="two"><div class="stack"><div class="hero ${tone(e.category)}">${icon(e.category)}${crew(e, e.people)}</div></div><div class="stack"><div><h1>${esc(cat(e.category))}</h1><div class="row" style="gap:6px;margin-top:10px"><span class="pill ${c}" style="${c ? '' : 'background:var(--card)'}">${esc(s)}</span>${e.spontaneous ? `<span class="pill y">${t('spont')}</span>` : ''}<span class="soft">${esc(t('seats', e))}</span></div>
       <div class="facts"><div>${ic.clock}<span>${esc(when(e.starts))} – ${time(e.ends)}${e.status === 'open' ? `<br><span class="soft">${esc(t('decide', { t: when(e.decide) }))}</span>` : e.status === 'on' && !doorOpen && now < ms(e.starts) ? `<br><span class="soft">${esc(t('door_soon', { t: time(ms(e.starts) - 18e5) }))}</span>` : ''}</span></div>
       <div>${ic.pin}<span>${esc(DISTRICTS[e.district])}${e.place ? `<br><b>${esc(e.place)}</b>` : m ? '' : `<br><span class="soft">${t('place_hidden')}</span>`}</span></div>
       ${e.traits.length ? `<div>${ic.info}<span>${e.traits.map(x => esc(trait(x))).join(', ')}</span></div>` : ''}${!m && e.host ? `<div>${ic.me}<span>${t('host')}: <b>${esc(e.host.name)}</b><br><span class="soft">${esc(score(e.host.score))}</span></span></div>` : ''}</div></div>
@@ -129,15 +134,15 @@ const views = {
     ${e.purged || over ? '' : `<form class="send" data-form="say"><div class="row"><input id="say" name="body" class="grow" maxlength="500" required autocomplete="off" aria-label="${t('write')}" placeholder="${t('write')}"><button class="btn">${t('send')}</button></div>${lead ? `<label class="check"><input type="checkbox" id="rel" name="relevant">${t('relevant')}</label>` : ''}</form>`}`;
   },
   async profile() {
-    return `<div style="max-width:640px;margin:auto" class="form"><div class="row" style="gap:16px"><span class="ava" style="width:74px;height:74px;font-size:32px">${esc([...me.name][0].toUpperCase())}</span><div><h1>${esc(me.name)}</h1><p class="soft">${esc(score(me.score))}${me.score.hosted ? `<br>${esc(t('hosted', { n: me.score.hosted }))}` : ''}</p></div></div>
+    return `<div style="max-width:640px;margin:auto" class="form"><div class="row" style="gap:16px"><span class="ava" style="width:84px;height:94px">${figOf(me.id)}</span><div><h1>${esc(me.name)}</h1><p class="soft">${esc(score(me.score))}${me.score.hosted ? `<br>${esc(t('hosted', { n: me.score.hosted }))}` : ''}</p></div></div>
     ${me.admin ? `<a class="btn butter" href="#admin" style="text-decoration:none">${ic.shield}${t('admin')}</a>` : ''}
     <form data-form="profile"><label class="f">${t('district')}<select id="p-d" name="district">${opts(DISTRICTS, me.district)}</select></label><fieldset><legend>${t('interests')}</legend>${catChips('checkbox', 'interests', me.interests)}</fieldset><button class="btn">${t('save')}</button></form>
-    <div class="stack"><h2>${t('language')}</h2>${langs()}</div><div class="box"><h2>${t('rules_h')}</h2><a class="link" href="#rules" style="justify-self:start">${t('rules_btn')}</a></div><div class="box"><h2>${t('privacy')}</h2><p>${t('privacy_p')}</p>${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</div>
+    <div class="stack"><h2>${t('look')}</h2>${looks()}</div><div class="stack"><h2>${t('language')}</h2>${langs()}</div><div class="box"><h2>${t('rules_h')}</h2><a class="link" href="#rules" style="justify-self:start">${t('rules_btn')}</a></div><div class="box"><h2>${t('privacy')}</h2><p>${t('privacy_p')}</p>${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</div>
     <div class="row">${api.demo ? '' : `<button class="link" data-do="logout">${t('logout')}</button>`}<button class="link" data-do="del">${t('del')}</button></div></div>`;
   },
   async admin() {
     const a = await api.rpc('admin_overview');
-    return `${backTo('profile')}<div class="two"><div class="stack"><h1>${t('admin')}</h1><p>${esc(t('people', { n: a.people }))}</p><h2>${t('invites')}</h2><p class="soft">${t('inv_p')}</p><div class="codes">${a.invites.map(c => `<button data-do="copy" data-v="${esc(c)}">${esc(c)}</button>`).join('')}</div><button class="btn" data-do="invite" style="justify-self:start">${t('new_invite')}</button></div>
+    return `${backTo('profile')}<div class="two"><div class="stack"><h1>${t('admin')}</h1><p>${esc(t('people', { n: a.people }))}</p><h2>${t('invites')}</h2><p class="soft">${t('inv_p')}</p><div class="codes">${a.invites.map(c => `<div class="person"><button data-do="copy" data-v="${esc(c)}">${esc(c)}</button><button class="btn small" data-do="invShare" data-v="${esc(c)}">${t('inv_share')}</button></div>`).join('')}</div><button class="btn" data-do="invite" style="justify-self:start">${t('new_invite')}</button></div>
     <div class="stack"><h2>${t('reports')}</h2>${a.reports.map(r => `<div class="box"><h3>${esc(r.person)}: ${t('r_' + r.reason)}</h3><p class="soft">${esc(cat(r.category))}, ${esc(day(r.starts))}${r.reporter ? ', ' + esc(t('by', { name: r.reporter })) : ''}</p>${r.messages.length ? r.messages.map(m => `<p class="msg" style="background:var(--bg)">${esc(m)}</p>`).join('') : `<p>${t('no_msgs')}</p>`}<div class="row"><button class="btn small" data-do="ban" data-r="${esc(r.id)}">${t('ban')}</button><button class="btn alt small" style="background:var(--bg)" data-do="dismiss" data-r="${esc(r.id)}">${t('dismiss')}</button></div></div>`).join('') || `<p class="soft">${t('no_reports')}</p>`}</div></div>`;
   },
 };
@@ -166,7 +171,7 @@ async function render(fresh = true) {
     last = html;
   }
   if (moved) scrollTo(0, name === 'chat' ? 1e9 : 0);
-  $('#top').innerHTML = `<div class="in"><a class="logo" href="#feed" style="text-decoration:none"><svg viewBox="0 0 30 30" aria-hidden="true"><circle class="t" cx="15" cy="16" r="6"/><circle class="s" cx="15" cy="5" r="3.2"/><circle class="s" cx="24.5" cy="21.5" r="3.2"/><circle class="s" cx="5.5" cy="21.5" r="3.2"/></svg>OnlyFriends</a></div>`;
+  $('#top').innerHTML = `<div class="in"><a class="logo" href="#feed" style="text-decoration:none">${head()}OnlyFriends</a></div>`;
   const inApp = me && !me.banned && api.loggedIn(); $('#tabs').hidden = !inApp;
   if (inApp) $('#tabs').innerHTML = `<div class="in">${[['feed', 'discover', ic.list], ['mine', 'mine', ic.mine], ['new', 'create', ic.plus], ['profile', 'profile', ic.me]].map(([h, k, i]) => `<a href="#${h}" ${name === h || h === 'profile' && ['admin', 'rules'].includes(name) ? 'aria-current="page"' : ''}>${i}${t(k)}</a>`).join('')}</div>`;
   if (api.demo) demoBar();
@@ -219,11 +224,17 @@ async function scan(id) {
 }
 
 const copy = async s => { try { await navigator.clipboard.writeText(s); toast(t('copied')); } catch { open(`<input readonly value="${esc(s)}" aria-label="${t('share')}"><button class="btn alt wide" data-do="shut">${t('close')}</button>`); $('dialog input').select(); } };
+const shuffle = l => { for (let i = l.length; i > 1;) { const j = Math.random() * i-- | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; };
 const acts = {
   shut() { dlg.close(); return true; },
   mode() { authMode = authMode === 'signup' ? 'login' : 'signup'; },
-  rule(d) { ruleNo = +d.n; rulesOk = ruleNo >= RULES.length; if (rulesOk) { ruleNo = 0; if (me) location.hash = 'profile'; } scrollTo(0, 0); },
-  logout() { api.logout(); me = null; rulesOk = false; ruleNo = 0; location.hash = ''; },
+rule(d) { ruleNo = +d.n; quiz = null; if (ruleNo >= RULES.length) { ruleNo = 0; quiz = { left: shuffle(QUIZ.map((_, i) => i)), order: shuffle([0, 1, 2]), pick: null }; } scrollTo(0, 0); },
+  reread() { ruleNo = 0; quiz = null; rulesOk = false; },
+  answerQ(d) { quiz.pick = +d.n; },
+  // Falsch beantwortete Fragen wandern ans Ende und kommen neu gemischt wieder
+  nextQ() { const q = quiz.left.shift(); if (quiz.pick !== 0) quiz.left.push(q); quiz.pick = null; quiz.order = shuffle([0, 1, 2]); scrollTo(0, 0); },
+  quizEnd() { quiz = null; rulesOk = true; if (me) location.hash = 'profile'; scrollTo(0, 0); },
+  logout() { api.logout(); me = null; rulesOk = false; ruleNo = 0; quiz = null; location.hash = ''; },
   async join() { const e = view.e, free = !e.spontaneous && ms(e.starts) - api.now() > 864e5; if (!await ask(t('join_h'), free ? t('join_free', { t: when(ms(e.starts) - 864e5) }) : t('join_hard'), t('join'))) return true; await api.rpc('join_event', { event: e.id }); toast(t('joined')); },
   async leave(d) { if (!await ask(t('leave_h'), t(d.late ? 'leave_late' : 'leave_free'), t('leave'))) return true; await api.rpc('leave_event', { event: view.id }); },
   async cancel(d) { if (!await ask(t('cancel_h'), d.late && view.e.n > 1 ? t('leave_late') : '', t('cancel_ev'))) return true; await api.rpc('cancel_event', { event: view.id }); },
@@ -231,7 +242,10 @@ const acts = {
   offer: d => api.rpc('offer_cohost', { event: view.id, person: d.p }), confirm: d => api.rpc('confirm_present', { event: view.id, person: d.p }),
   vouch: d => api.rpc('vouch', { event: view.id, person: d.p }), object: () => api.rpc('object', { event: view.id }),
   async door() { await door(view.id); return true; }, async scan() { await scan(view.id); return true; },
-  async share() { await copy(location.href.split('#')[0] + '#e-' + view.id); return true; }, async copy(d) { await copy(d.v); return true; },
+  async share() { await copy(location.href.split('#')[0] + '#e-' + view.id); return true; }, async invShare(d) {
+    const u = location.href.split(/[?#]/)[0] + '#i-' + d.v, text = t('inv_text', { u });
+    if (navigator.share) { try { await navigator.share({ text }); return true; } catch (e) { if (e.name === 'AbortError') return true; } } await copy(text); return true; },
+  async copy(d) { await copy(d.v); return true; },
   report(d) { open(`<h2>${esc(t('report_h', { name: d.n }))}</h2><p>${t('report_p')}</p>${['dating', 'harassment', 'discrimination', 'fake', 'danger', 'extremism'].map(r => `<button class="btn alt wide" data-do="report2" data-p="${esc(d.p)}" data-r="${r}">${t('r_' + r)}</button>`).join('')}<button class="link" data-do="shut">${t('back')}</button>`); return true; },
   async report2(d) { await api.rpc('report', { event: view.id, person: d.p, reason: d.r }); dlg.close(); toast(t('report_ok')); },
   invite: () => api.rpc('admin_invite'), dismiss: d => api.rpc('admin_close', { report: +d.r, ban: false }),
@@ -251,13 +265,15 @@ async function run(fn) { if (busy) return; busy = true; try { if (await fn() !==
 addEventListener('click', ev => { const b = ev.target.closest('[data-do]'); if (!b) return; if (b.dataset.do === 'shut') return dlg.close(); run(() => acts[b.dataset.do](b.dataset)); });
 addEventListener('submit', ev => { ev.preventDefault(); const el = ev.target; run(() => forms[el.dataset.form](new FormData(el), el)); });
 addEventListener('change', ev => { const x = ev.target;
-  if (x.name === 'lang') { setLang(x.value); render(); }
+  if (x.name === 'lang') { setLang(x.value); render(); } if (x.name === 'look') { setLook(x.value); render(); }
   if (x.id === 'f-d') { filter.d = x.value; render(); } if (x.id === 'f-c') { filter.c = x.value; render(); }
   if (x.id === 'd-who') run(async () => { api.become(x.value); me = await api.rpc('me'); if (view.name === 'chat') { location.hash = 'e-' + view.id; } });
   if (x.id === 'd-time' && x.value) { api.skipTo(+x.value); run(async () => { me = await api.rpc('me'); }); }
   if (x.id === 'n-min' && +x.value > +$('#n-max').value) $('#n-max').value = x.value; });
 addEventListener('input', ev => { if (ev.target.id === 'n-s') $('#spont').hidden = !(new Date(ev.target.value) - api.now() < 864e5); });
-async function pending() { const m = location.hash.match(/^#k-([0-9a-f-]{36})-(\d{6})$/); if (!m || !me || me.banned) return; try { await checkin(m[1], m[2]); } catch (e) { fail(e); } history.replaceState(null, '', '#e-' + m[1]); }
+async function pending() {
+  const i = location.hash.match(/^#i-([\w-]{4,20})$/); if (i) { if (!me) { invite = i[1]; try { sessionStorage.setItem('of-inv', invite); } catch {} } history.replaceState(null, '', '#feed'); }
+  const m = location.hash.match(/^#k-([0-9a-f-]{36})-(\d{6})$/); if (!m || !me || me.banned) return; try { await checkin(m[1], m[2]); } catch (e) { fail(e); } history.replaceState(null, '', '#e-' + m[1]); }
 addEventListener('hashchange', async () => { if (dlg.open) dlg.close(); await pending(); render(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && api && !api.demo) render(false); });
 
@@ -265,5 +281,6 @@ try {
   const slow = setTimeout(() => { if ($('#boot')) $('#boot').textContent = t('d_load'); }, 600);
   ({ api } = await import('./api.js')); clearTimeout(slow);
   if (api.loggedIn()) me = await api.rpc('me').catch(e => { if (e.code !== 'no_login') throw e; return null; });
+  try { invite = sessionStorage.getItem('of-inv') || ''; } catch {}
   await pending(); await render();
 } catch (e) { console.error(e); if ($('#boot')) $('#boot').textContent = t(e.code === 'offline' ? 'e_offline' : 'e_'); }

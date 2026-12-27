@@ -20,7 +20,7 @@ Im GitHub-Repo unter **Settings > Pages** bei Source **Deploy from a branch** w�
 ## 4. Leute einladen
 
 1. App öffnen, Konto erstellen, Startcode eingeben.
-2. Profil > Verwaltung > Neuer Code. Jeder Code gilt für eine Person.
+2. Profil > Verwaltung > Neue Einladung > Einladung teilen. Jede gilt für eine Person, der Code steckt schon im Link.
 3. Auf dem Handy die Seite zum Home-Bildschirm hinzufügen.
 
 ## Gut zu wissen

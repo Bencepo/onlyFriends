@@ -1,1 +1,1 @@
-{"name":"OnlyFriends","short_name":"OnlyFriends","start_url":"./","display":"standalone","background_color":"#d63a22","theme_color":"#d63a22","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png","purpose":"any maskable"},{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}
+{"name":"OnlyFriends","short_name":"OnlyFriends","start_url":"./","display":"standalone","background_color":"#ffd21f","theme_color":"#2b3bff","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png","purpose":"any maskable"},{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}
