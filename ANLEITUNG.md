@@ -5,7 +5,7 @@ Ohne diese Schritte läuft die App als Demo im Browser. Für den Test mit echten
 ## 1. Datenbank anlegen
 
 1. Auf supabase.com ein kostenloses Projekt anlegen, Region Frankfurt.
-2. Unter **Authentication > Providers > Email** die Option **Confirm email** ausschalten. Der kostenlose Mailversand reicht für eine Testgruppe nicht. Den Zugang regeln stattdessen die Einladungscodes.
+2. Unter **Authentication > Sign In / Providers** im Block „User Signups“ die Option **Confirm email** ausschalten. Der kostenlose Mailversand reicht für eine Testgruppe nicht. Den Zugang regeln stattdessen die Einladungscodes.
 3. Im **SQL Editor** den Inhalt von `supabase-setup.sql` einfügen und einmal ausführen. Unten erscheint dein Startcode. Notieren und nicht weitergeben: Er macht dich zum Admin.
 4. Unter **Settings > API Keys** (oder über **Connect**) Projekt-URL und **publishable key** (oder anon key) kopieren. Den secret key nie verwenden.
 
