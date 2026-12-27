@@ -1,0 +1,9 @@
+{
+ "appId": "io.github.bencepo.friends",
+ "appName": "OnlyFriends",
+ "webDir": "www",
+ "backgroundColor": "#2b3bff",
+ "ios": {
+  "contentInset": "never"
+ }
+}

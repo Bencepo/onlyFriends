@@ -1,0 +1,25 @@
+name: iOS bauen
+on:
+  push: { paths: ['ios/**', 'js/**', 'app.css', 'index.html', 'package.json', 'capacitor.config.json', '.github/workflows/ios.yml'] }
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install && npm run ios
+      - name: App fuer den Simulator bauen
+        run: xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath out CODE_SIGNING_ALLOWED=NO build | tail -40; exit ${PIPESTATUS[0]}
+      - name: Auf einem simulierten iPhone starten
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')][-1])")
+          xcrun simctl boot $ID && xcrun simctl bootstatus $ID -b
+          xcrun simctl install $ID out/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl launch $ID io.github.bencepo.friends -AppleLanguages '(de)' -AppleLocale de_DE
+          sleep 25; xcrun simctl io $ID screenshot bild.png
+      - uses: actions/upload-artifact@v4
+        with: { name: iphone, path: bild.png }

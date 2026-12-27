@@ -1,7 +1,7 @@
 import { t, has, lang, setLang, CATS, TRAITS, DISTRICTS, QUIZ, cat, trait } from './i18n.js';
 import { LOOKS, look, setLook, fig, figOf, head, scene } from './look.js';
 import { pushState, pushOn, pushOff, pushSync, onOpen } from './push.js';
-import { CONTACT } from './config.js';
+import { CONTACT, BASE, NATIVE } from './config.js';
 const $ = s => document.querySelector(s), main = $('#main');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const I = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -66,7 +66,7 @@ async function wishBox() {
 }
 const pushHidden = () => { try { return !!localStorage.getItem('of-push-later'); } catch { return false; } };
 async function pushBox(short) {
-  const s = api.demo ? 'demo' : await pushState(); if (short && (pushHidden() || !['off', 'install'].includes(s))) return '';
+  if (NATIVE) return ''; const s = api.demo ? 'demo' : await pushState(); if (short && (pushHidden() || !['off', 'install'].includes(s))) return '';
   return `<div class="box ${short ? 'hot' : ''}" ${short ? 'style="margin:16px 0"' : ''}><h2>${t('push_h')}</h2><p>${t({ on: 'push_is_on', off: 'push_p' }[s] ?? 'push_' + s)}</p>${s === 'off' || short ? `<div class="row">${s === 'off' ? `<button class="btn small" data-do="pushOn">${t('push_btn')}</button>` : ''}${short ? `<button class="btn alt small" data-do="pushLater">${t('push_later')}</button>` : ''}</div>` : s === 'on' ? `<button class="link" style="justify-self:start" data-do="pushOff">${t('push_stop')}</button>` : ''}</div>`;
 }
 const codeRow = c => `<div class="person"><button data-do="copy" data-v="${esc(c)}">${esc(c)}</button><button class="btn small" data-do="invShare" data-v="${esc(c)}">${t('inv_share')}</button></div>`;
@@ -226,7 +226,7 @@ async function door(id) {
     const left = until - Date.now(); if ($('#tk')) $('#tk').style.width = Math.max(0, left / 300) + '%';
     if (left > 0 || busy) return; busy = true;
     try { const [r, e] = await Promise.all([api.rpc('door', { event: id }), api.rpc('event_detail', { event: id })]); if (!$('#qr') || !dlg.open) return;
-      const q = qrcode(0, 'M'); q.addData(`${location.href.split('#')[0]}#k-${id}-${r.code}`); q.make();
+      const q = qrcode(0, 'M'); q.addData(`${BASE}#k-${id}-${r.code}`); q.make();
       $('#qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); $('#dg').textContent = r.code.slice(0, 3) + ' ' + r.code.slice(3);
       $('#hn').textContent = t('here', { n: e.people.filter(p => p.present).length, all: e.n }); until = Date.now() + r.left * 1000; }
     catch (e) { stopDoor(); dlg.close(); fail(e); } finally { busy = false; }
@@ -272,8 +272,8 @@ rule(d) { ruleNo = +d.n; quiz = null; if (ruleNo >= RULES.length) { ruleNo = 0; 
   offer: d => api.rpc('offer_cohost', { event: view.id, person: d.p }), confirm: d => api.rpc('confirm_present', { event: view.id, person: d.p }),
   vouch: d => api.rpc('vouch', { event: view.id, person: d.p }), object: () => api.rpc('object', { event: view.id }),
   async door() { await door(view.id); return true; }, async scan() { await scan(view.id); return true; },
-  async share() { await copy(location.href.split('#')[0] + '#e-' + view.id); return true; }, async invShare(d) {
-    const u = location.href.split(/[?#]/)[0] + '#i-' + d.v, text = t('inv_text', { u });
+  async share() { await copy(BASE + '#e-' + view.id); return true; }, async invShare(d) {
+    const u = BASE + '#i-' + d.v, text = t('inv_text', { u });
     if (navigator.share) { try { await navigator.share({ text }); return true; } catch (e) { if (e.name === 'AbortError') return true; } } await copy(text); return true; },
   async copy(d) { await copy(d.v); return true; },
   report(d) { open(`<h2>${esc(t('report_h', { name: d.n }))}</h2><p>${t('report_p')}</p>${['dating', 'harassment', 'discrimination', 'fake', 'danger', 'extremism'].map(r => `<button class="btn alt wide" data-do="report2" data-p="${esc(d.p)}" data-r="${r}">${t('r_' + r)}</button>`).join('')}<button class="link" data-do="shut">${t('back')}</button>`); return true; },

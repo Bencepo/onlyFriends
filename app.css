@@ -4,11 +4,12 @@
 /* Look Mäusebande (Standard) */
 :root{color-scheme:light dark;--head:Bowlby;--h1:28px;--h2:20px;--h3:18px;--edge:#17131a;--dark:#17131a;
 --main:#2b3bff;--on-main:#fff;--top:#2b3bff;--butter:#ffd21f;--c0:#ffd21f;--c1:#9fb4ff;--c2:#ffb09f;--r:18px;
---bg:light-dark(#fff,#14142b);--ink:light-dark(#17131a,#f4f2ff);--soft:light-dark(#5b5768,#b9b6d3);--card:light-dark(#eef0ff,#25264a);--line:light-dark(#c9cdf0,#43457a);--link:light-dark(#2b3bff,#aeb8ff)}
+--bg:#fff;--ink:#17131a;--soft:#5b5768;--card:#eef0ff;--line:#c9cdf0;--link:#2b3bff}
+@media(prefers-color-scheme:dark){:root{--bg:#14142b;--ink:#f4f2ff;--soft:#b9b6d3;--card:#25264a;--line:#43457a;--link:#aeb8ff}}
 /* Look Lagerfeuer */
 :root[data-look=feuer]{--head:Lilita;--h1:36px;--h2:25px;--h3:23px;--main:#ff8a1f;--on-main:#17131a;--top:#1f6f78;--butter:#ffe08a;--c0:#ffe08a;--c1:#a9d8d2;--c2:#ffb58a;--r:20px;
---bg:light-dark(#fff,#0d2b3e);--ink:light-dark(#17131a,#f3f7f5);--soft:light-dark(#4d6167,#a9c3c9);--card:light-dark(#e6f1f0,#17425a);--line:light-dark(#b9d3d2,#2f6078);--link:light-dark(#1b626a,#8fd6d0)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+--bg:#fff;--ink:#17131a;--soft:#4d6167;--card:#e6f1f0;--line:#b9d3d2;--link:#1b626a}
+@media(prefers-color-scheme:dark){:root[data-look=feuer]{--bg:#0d2b3e;--ink:#f3f7f5;--soft:#a9c3c9;--card:#17425a;--line:#2f6078;--link:#8fd6d0}}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
