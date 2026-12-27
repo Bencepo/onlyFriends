@@ -40,5 +40,21 @@ const tests={
  async 'nobody checks in: void'(){const t=await fresh();const e=await t.make();for(const n of ['Bo','Cy'])await t.as(n,'join_event',{event:e});t.hours(47);await t.as('Ada','feed');t.hours(30);await t.as('Ada','feed');assert.equal((await t.as('Bo','me')).score.total,0)},
  async 'cohost, 10 tries, delete account'(){const t=await fresh();const e=await t.make();for(const n of ['Bo','Cy'])await t.as(n,'join_event',{event:e});await t.as('Ada','offer_cohost',{event:e,person:t.id.Bo});await t.as('Bo','answer_cohost',{event:e,yes:true});t.hours(47.8);await t.as('Bo','door',{event:e});for(let i=0;i<10;i++)await t.as('Cy','checkin',{event:e,code:'0'});await t.fails('too_many_tries','Cy','checkin',{event:e,code:'0'});
   const f=await t.make(72);await t.as('Ada','delete_me');assert.equal((await t.db.query(`select status from app.events where id=$1`,[f])).rows[0].status,'cancelled');assert.ok(Array.isArray(await t.as('Bo','feed')))},
+ async 'notifications: who gets what, once per unread chat'(){const t=await fresh();const out=async()=>(await t.db.query(`with q as (delete from app.outbox returning *) select p.name||':'||kind||coalesce(':'||q.name,'') x from q join app.profiles p on p.id=q.person order by q.id`)).rows.map(r=>r.x).sort().join(' ');
+  const on=n=>t.as(n,'push_on',{endpoint:'https://fcm.googleapis.com/fcm/send/'+n,p256dh:'k',auth:'a',lang:'de'});
+  await t.fails('bad_push','Bo','push_on',{endpoint:'https://evil.example/fcm.googleapis.com/',p256dh:'k',auth:'a',lang:'de'});
+  let e=await t.make(48,3,5);await t.as('Bo','join_event',{event:e});assert.equal(await out(),'');
+  for(const n of ['Ada','Bo','Cy'])await on(n);assert.equal(await out(),'Ada:hello Bo:hello Cy:hello');await on('Ada');assert.equal(await out(),'');await t.as('Ada','cancel_event',{event:e});assert.equal(await out(),'Bo:cancelled');
+  e=await t.make(48,3,5);assert.equal(await out(),'Bo:new Cy:new');
+  await t.as('Bo','join_event',{event:e});assert.equal(await out(),'Ada:joined:Bo');await t.as('Bo','leave_event',{event:e});assert.equal(await out(),'Ada:left:Bo');await t.as('Bo','join_event',{event:e});await out();
+  const say=(w,relevant=false)=>t.as(w,'say',{event:e,body:'x',relevant});await say('Bo');await say('Bo');assert.equal(await out(),'Ada:chat');
+  await t.as('Ada','chat',{event:e});await say('Bo');assert.equal(await out(),'');t.shift+=60;await say('Bo');assert.equal(await out(),'Ada:chat');await say('Ada',true);await say('Ada',true);assert.equal(await out(),'Bo:relevant Bo:relevant');
+  const cron=async()=>{await t.db.exec(`select set_config('demo.shift','${t.shift} seconds',false),set_config('demo.uid','',false);select app.settle();select app.remind()`)};
+  t.hours(30);await cron();await cron();assert.equal(await out(),'Ada:two Bo:two');
+  await t.as('Cy','join_event',{event:e});await out();t.hours(16.5);await cron();assert.equal(await out(),'Ada:on Bo:on Cy:on');t.hours(1);await cron();await cron();assert.equal(await out(),'Ada:soon Bo:soon Cy:soon');
+  t.hours(3);await cron();await cron();assert.equal(await out(),'Bo:missing Cy:missing');await t.as('Bo','report',{event:e,person:t.id.Cy,reason:'dating'});assert.equal(await out(),'Ada:report');
+  e=await t.make(48);await t.as('Bo','join_event',{event:e});await out();await t.as('Ada','cancel_event',{event:e});assert.equal(await out(),'Bo:cancelled');
+  await t.as('Bo','push_off',{endpoint:'https://fcm.googleapis.com/fcm/send/Bo'});await t.make(48);assert.equal(await out(),'Cy:new');
+  await t.db.exec('set role authenticated');await assert.rejects(t.db.query('select * from app.push_keys'));await t.db.exec('reset role')},
 };
 let bad=0;for(const [n,f] of Object.entries(tests)){try{await f();console.log('ok  ',n)}catch(e){bad++;console.log('FAIL',n,e.message,e.where||'',e.stack.split('\n').find(l=>l.includes('test.mjs'))||'')}}process.exit(bad)

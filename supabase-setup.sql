@@ -437,6 +437,7 @@ create or replace function public.chat(event uuid) returns jsonb language plpgsq
 declare me uuid := app.uid(); e app.events;
 begin
   e := app.mine(event, me);
+  update app.members m set seen_at = app.now(), pinged = false where m.event = e.id and m.person = me;
   return coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'who', p.name, 'mine', q.author = me, 'body', q.body,
       'relevant', q.relevant, 'at', q.at) order by q.id)
     from (select * from app.messages m where m.event = e.id order by m.id desc limit 200) q join app.profiles p on p.id = q.author), '[]');
@@ -507,6 +508,126 @@ begin
   end if;
 end $$;
 
+------------------------------------------------------------------ Benachrichtigungen
+-- Ablauf: Ausloeser legen Zeilen in app.outbox ab, die Edge Function "push" verschickt und loescht sie.
+-- Inhalte von Chatnachrichten und Meldungen stehen nie in einer Benachrichtigung.
+
+create table app.push_keys (one boolean primary key default true check (one), public_key text, private_key text, url text,
+  hook text not null default gen_random_uuid()::text);
+create table app.push_subs (
+  endpoint text primary key, person uuid not null references app.profiles(id) on delete cascade,
+  p256dh text not null, auth text not null, lang text not null default 'de', created_at timestamptz not null default now()
+);
+create index on app.push_subs (person);
+create table app.outbox (
+  id bigint generated always as identity primary key, person uuid not null references app.profiles(id) on delete cascade,
+  kind text not null, event uuid references app.events(id) on delete cascade, name text, at timestamptz not null default now()
+);
+create index on app.outbox (person);
+create index on app.outbox (event);
+alter table app.push_keys enable row level security;
+alter table app.push_subs enable row level security;
+alter table app.outbox enable row level security;
+alter table app.members add column seen_at timestamptz, add column pinged boolean not null default false, add column told text[] not null default '{}';
+
+create or replace function app.push(who uuid, what text, e uuid, nm text default null) returns boolean language plpgsql as $$
+begin
+  if not exists (select 1 from app.push_subs s join app.profiles p on p.id = s.person where s.person = who and p.banned_at is null) then return false; end if;
+  insert into app.outbox (person, kind, event, name) values (who, what, e, nm);
+  return true;
+end $$;
+
+create or replace function app.on_member() returns trigger language plpgsql as $$
+declare e app.events; nm text;
+begin
+  select * into e from app.events x where x.id = new.event;
+  select p.name into nm from app.profiles p where p.id = new.person;
+  if new.role <> 'host' and e.host is not null and e.host <> new.person then
+    if new.left_at is null and (tg_op = 'INSERT' or old.left_at is not null) then perform app.push(e.host, 'joined', e.id, nm); end if;
+    if tg_op = 'UPDATE' and new.left_at is not null and old.left_at is null and e.status in ('open','on') then perform app.push(e.host, 'left', e.id, nm); end if;
+  end if;
+  if tg_op = 'UPDATE' and new.offered and not old.offered then perform app.push(new.person, 'cohost', e.id); end if;
+  return null;
+end $$;
+create trigger push_member after insert or update of left_at, offered on app.members for each row execute function app.on_member();
+
+create or replace function app.on_event() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'INSERT' then
+    perform app.push(p.id, 'new', new.id) from app.profiles p where p.id <> new.host and new.category = any(p.interests);
+  elsif new.status is distinct from old.status and new.status in ('on','cancelled') then
+    perform app.push(m.person, new.status, new.id) from app.members m where m.event = new.id and m.left_at is null
+      and not (coalesce(new.reason, '') in ('by_host','one_said_no','host_gone') and m.person is not distinct from auth.uid());
+  end if;
+  return null;
+end $$;
+create trigger push_event after insert or update of status on app.events for each row execute function app.on_event();
+
+-- Eine Benachrichtigung pro ungelesenem Chat, wichtige Nachrichten immer. Wer den Chat gerade offen hat, bekommt keine.
+create or replace function app.on_message() returns trigger language plpgsql as $$
+declare m app.members;
+begin
+  for m in select * from app.members x where x.event = new.event and x.left_at is null and x.person <> new.author
+      and (x.seen_at is null or x.seen_at < app.now() - interval '15 seconds') and (new.relevant or not x.pinged) loop
+    if app.push(m.person, case when new.relevant then 'relevant' else 'chat' end, new.event) then
+      update app.members x set pinged = true where x.event = m.event and x.person = m.person;
+    end if;
+  end loop;
+  return null;
+end $$;
+create trigger push_message after insert on app.messages for each row execute function app.on_message();
+
+create or replace function app.on_report() returns trigger language plpgsql as $$
+begin
+  perform app.push(p.id, 'report', null) from app.profiles p where p.admin and p.id is distinct from new.reporter;
+  return null;
+end $$;
+create trigger push_report after insert on app.reports for each row execute function app.on_report();
+
+-- Zeitgesteuerte Hinweise, jeder hoechstens einmal pro Person und Treffen
+create or replace function app.remind() returns void language plpgsql as $$
+declare r record;
+begin
+  for r in
+    select m.event, m.person, k.what from app.events e join app.members m on m.event = e.id and m.left_at is null
+    cross join lateral (select case
+      when e.status = 'open' and app.active(e.id) = 2 and app.now() between e.decide_at - interval '24 hours' and e.decide_at and m.go is null then 'two'
+      when e.status = 'open' and m.role = 'host' and app.active(e.id) between 3 and e.min_n - 1 and not e.host_ok
+        and app.now() between e.decide_at - interval '24 hours' and e.decide_at then 'low'
+      when e.status = 'on' and app.now() between e.starts_at - interval '35 minutes' and e.starts_at then 'soon'
+      when e.status = 'on' and app.now() between e.ends_at and e.ends_at + interval '23 hours' and not m.present and not m.objected and m.role <> 'host' then 'missing'
+    end what) k
+    where e.status in ('open','on') and k.what is not null and not k.what = any(m.told)
+  loop
+    if app.push(r.person, r.what, r.event) then
+      update app.members m set told = m.told || r.what where m.event = r.event and m.person = r.person;
+    end if;
+  end loop;
+end $$;
+
+create or replace function public.push_key() returns text language plpgsql security definer set search_path = '' as $$
+begin perform app.uid(); return (select k.public_key from app.push_keys k); end $$;
+
+-- Nur bekannte Push-Dienste, damit der Server nicht an beliebige Adressen sendet
+create or replace function public.push_on(endpoint text, p256dh text, auth text, lang text) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := app.uid(); known boolean;
+begin
+  if char_length(endpoint) > 1000 or char_length(p256dh) > 200 or char_length(auth) > 100
+    or endpoint !~ '^https://(fcm\.googleapis\.com|[a-z0-9.-]+\.push\.apple\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com)/' then
+    perform app.fail('bad_push'); end if;
+  known := exists (select 1 from app.push_subs s where s.endpoint = push_on.endpoint and s.person = me);
+  insert into app.push_subs (endpoint, person, p256dh, auth, lang)
+    values (push_on.endpoint, me, push_on.p256dh, push_on.auth, case when push_on.lang = 'en' then 'en' else 'de' end)
+    on conflict on constraint push_subs_pkey do update set person = excluded.person, p256dh = excluded.p256dh, auth = excluded.auth, lang = excluded.lang;
+  delete from app.push_subs s where s.person = me and s.endpoint not in
+    (select x.endpoint from app.push_subs x where x.person = me order by x.endpoint = push_on.endpoint desc, x.created_at desc limit 5);
+  if not known then perform app.push(me, 'hello', null); end if;
+end $$;
+
+create or replace function public.push_off(endpoint text) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := app.uid();
+begin delete from app.push_subs s where s.endpoint = push_off.endpoint and s.person = me; end $$;
+
 ------------------------------------------------------------------ Rechte
 
 revoke all on all tables in schema app from public, anon, authenticated;
@@ -515,15 +636,33 @@ do $$ declare f text; begin
   for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname = 'public' and p.proname in ('me','join_app','update_me','delete_me','feed','event_detail','create_event','join_event',
       'leave_event','cancel_event','answer','offer_cohost','answer_cohost','door','checkin','confirm_present','object','vouch','chat','say',
-      'report','admin_overview','admin_invite','admin_close') loop
+      'report','push_key','push_on','push_off','admin_overview','admin_invite','admin_close') loop
     execute 'revoke execute on function ' || f || ' from public, anon';
     execute 'grant execute on function ' || f || ' to authenticated';
   end loop;
 end $$;
 
------------------------------------------------------------------- Nur Supabase: Aufraeumen alle 10 Minuten
+------------------------------------------------------------------ Nur Supabase: Aufraeumen und Erinnern alle 10 Minuten
 create extension if not exists pg_cron;
-select cron.schedule('onlyfriends-settle', '*/10 * * * *', 'select app.settle()');
+select cron.schedule('onlyfriends-settle', '*/10 * * * *', 'select app.settle(); select app.remind();');
+
+------------------------------------------------------------------ Nur Supabase: Versand anstossen
+create extension if not exists pg_net;
+create or replace function app.send_push() returns trigger language plpgsql as $$
+declare k app.push_keys;
+begin
+  select * into k from app.push_keys;
+  if k.url is not null then
+    perform net.http_post(url := k.url, body := '{}'::jsonb, headers := jsonb_build_object('Content-Type', 'application/json', 'x-hook', k.hook));
+  end if;
+  return null;
+exception when others then return null;   -- eine Benachrichtigung darf nie eine Zusage verhindern
+end $$;
+revoke execute on function app.send_push() from public, anon, authenticated;
+create trigger send_push after insert on app.outbox for each statement execute function app.send_push();
+
+-- Danach die Edge Function aus supabase/functions/push hochladen (ohne JWT-Pruefung) und hier die eigene Projekt-URL eintragen:
+insert into app.push_keys (url) values (null);   -- 'https://DEIN-PROJEKT.supabase.co/functions/v1/push'
 
 -- Dein persoenlicher Startcode. Wer ihn einloest, wird Admin. Er steht nach dem Ausfuehren unten im Ergebnis.
 insert into app.invites (code, admin) values (app.new_code(), true) returning code as dein_startcode;

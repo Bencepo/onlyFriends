@@ -1,5 +1,6 @@
 import { t, has, lang, setLang, CATS, TRAITS, DISTRICTS, QUIZ, cat, trait } from './i18n.js';
 import { LOOKS, look, setLook, fig, figOf, head, scene } from './look.js';
+import { pushState, pushOn, pushOff, pushSync, onOpen } from './push.js';
 import { CONTACT } from './config.js';
 const $ = s => document.querySelector(s), main = $('#main');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -52,6 +53,11 @@ const opts = (o, sel) => Object.entries(o).map(([k, v]) => `<option value="${k}"
 const catChips = (type, name, on) => `<div class="chips">${Object.keys(CATS).map(k => `<label><input type="${type}" name="${name}" value="${k}" ${on.includes(k) ? 'checked' : ''}><span><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${CATS[k][2]}</svg>${esc(cat(k))}</span></label>`).join('')}</div>`;
 const langs = () => `<div class="chips" role="group" aria-label="${t('language')}">${[['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => `<label><input type="radio" name="lang" value="${k}" ${lang === k ? 'checked' : ''}><span>${n}</span></label>`).join('')}</div>`;
 const looks = () => `<div class="looks" role="group" aria-label="${t('look')}">${Object.entries(LOOKS).map(([k, n]) => `<label class="${k}"><input type="radio" name="look" value="${k}" ${look === k ? 'checked' : ''}><span>${scene(k)}${n[lang === 'de' ? 0 : 1]}</span></label>`).join('')}</div>`;
+const pushHidden = () => { try { return !!localStorage.getItem('of-push-later'); } catch { return false; } };
+async function pushBox(short) {
+  const s = api.demo ? 'demo' : await pushState(); if (short && (pushHidden() || !['off', 'install'].includes(s))) return '';
+  return `<div class="box ${short ? 'hot' : ''}" ${short ? 'style="margin:16px 0"' : ''}><h2>${t('push_h')}</h2><p>${t({ on: 'push_is_on', off: 'push_p' }[s] ?? 'push_' + s)}</p>${s === 'off' || short ? `<div class="row">${s === 'off' ? `<button class="btn small" data-do="pushOn">${t('push_btn')}</button>` : ''}${short ? `<button class="btn alt small" data-do="pushLater">${t('push_later')}</button>` : ''}</div>` : s === 'on' ? `<button class="link" style="justify-self:start" data-do="pushOff">${t('push_stop')}</button>` : ''}</div>`;
+}
 const backTo = h => `<a class="link" href="#${h}" style="text-decoration:none">${ic.back}${t('back')}</a>`;
 
 const views = {
@@ -82,7 +88,7 @@ const views = {
   async feed() {
     const all = (await api.rpc('feed')).filter(e => ms(e.starts) > api.now() && ['open', 'on'].includes(e.status));
     const l = all.filter(e => (!filter.d || e.district === filter.d) && (!filter.c || e.category === filter.c));
-    return `<h1>${t('feed_h')}</h1><div class="bar"><select id="f-d" aria-label="${t('district')}"><option value="">${t('all_d')}</option>${opts(DISTRICTS, filter.d)}</select><select id="f-c" aria-label="${t('c_what')}"><option value="">${t('all_c')}</option>${opts(Object.fromEntries(Object.keys(CATS).map(k => [k, cat(k)])), filter.c)}</select></div>
+    return `<h1>${t('feed_h')}</h1>${await pushBox(true)}<div class="bar"><select id="f-d" aria-label="${t('district')}"><option value="">${t('all_d')}</option>${opts(DISTRICTS, filter.d)}</select><select id="f-c" aria-label="${t('c_what')}"><option value="">${t('all_c')}</option>${opts(Object.fromEntries(Object.keys(CATS).map(k => [k, cat(k)])), filter.c)}</select></div>
     ${l.length ? `<div class="list">${l.map(card).join('')}</div>` : `<div class="none"><p>${t('empty_feed')}</p><a class="btn" href="#new" style="text-decoration:none">${t('create')}</a></div>`}`;
   },
   async mine() {
@@ -137,7 +143,7 @@ const views = {
     return `<div style="max-width:640px;margin:auto" class="form"><div class="row" style="gap:16px"><span class="ava" style="width:84px;height:94px">${figOf(me.id)}</span><div><h1>${esc(me.name)}</h1><p class="soft">${esc(score(me.score))}${me.score.hosted ? `<br>${esc(t('hosted', { n: me.score.hosted }))}` : ''}</p></div></div>
     ${me.admin ? `<a class="btn butter" href="#admin" style="text-decoration:none">${ic.shield}${t('admin')}</a>` : ''}
     <form data-form="profile"><label class="f">${t('district')}<select id="p-d" name="district">${opts(DISTRICTS, me.district)}</select></label><fieldset><legend>${t('interests')}</legend>${catChips('checkbox', 'interests', me.interests)}</fieldset><button class="btn">${t('save')}</button></form>
-    <div class="stack"><h2>${t('look')}</h2>${looks()}</div><div class="stack"><h2>${t('language')}</h2>${langs()}</div><div class="box"><h2>${t('rules_h')}</h2><a class="link" href="#rules" style="justify-self:start">${t('rules_btn')}</a></div><div class="box"><h2>${t('privacy')}</h2><p>${t('privacy_p')}</p>${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</div>
+    ${await pushBox()}<div class="stack"><h2>${t('look')}</h2>${looks()}</div><div class="stack"><h2>${t('language')}</h2>${langs()}</div><div class="box"><h2>${t('rules_h')}</h2><a class="link" href="#rules" style="justify-self:start">${t('rules_btn')}</a></div><div class="box"><h2>${t('privacy')}</h2><p>${t('privacy_p')}</p>${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</div>
     <div class="row">${api.demo ? '' : `<button class="link" data-do="logout">${t('logout')}</button>`}<button class="link" data-do="del">${t('del')}</button></div></div>`;
   },
   async admin() {
@@ -234,7 +240,10 @@ rule(d) { ruleNo = +d.n; quiz = null; if (ruleNo >= RULES.length) { ruleNo = 0; 
   // Falsch beantwortete Fragen wandern ans Ende und kommen neu gemischt wieder
   nextQ() { const q = quiz.left.shift(); if (quiz.pick !== 0) quiz.left.push(q); quiz.pick = null; quiz.order = shuffle([0, 1, 2]); scrollTo(0, 0); },
   quizEnd() { quiz = null; rulesOk = true; if (me) location.hash = 'profile'; scrollTo(0, 0); },
-  logout() { api.logout(); me = null; rulesOk = false; ruleNo = 0; quiz = null; location.hash = ''; },
+  async pushOn() { if (!await pushOn(api, lang)) toast(t('push_denied')); },
+  async pushOff() { await pushOff(api); },
+  pushLater() { try { localStorage.setItem('of-push-later', '1'); } catch {} },
+  async logout() { if (!api.demo) await pushOff(api).catch(() => {}); api.logout(); me = null; rulesOk = false; ruleNo = 0; quiz = null; location.hash = ''; },
   async join() { const e = view.e, free = !e.spontaneous && ms(e.starts) - api.now() > 864e5; if (!await ask(t('join_h'), free ? t('join_free', { t: when(ms(e.starts) - 864e5) }) : t('join_hard'), t('join'))) return true; await api.rpc('join_event', { event: e.id }); toast(t('joined')); },
   async leave(d) { if (!await ask(t('leave_h'), t(d.late ? 'leave_late' : 'leave_free'), t('leave'))) return true; await api.rpc('leave_event', { event: view.id }); },
   async cancel(d) { if (!await ask(t('cancel_h'), d.late && view.e.n > 1 ? t('leave_late') : '', t('cancel_ev'))) return true; await api.rpc('cancel_event', { event: view.id }); },
@@ -265,12 +274,13 @@ async function run(fn) { if (busy) return; busy = true; try { if (await fn() !==
 addEventListener('click', ev => { const b = ev.target.closest('[data-do]'); if (!b) return; if (b.dataset.do === 'shut') return dlg.close(); run(() => acts[b.dataset.do](b.dataset)); });
 addEventListener('submit', ev => { ev.preventDefault(); const el = ev.target; run(() => forms[el.dataset.form](new FormData(el), el)); });
 addEventListener('change', ev => { const x = ev.target;
-  if (x.name === 'lang') { setLang(x.value); render(); } if (x.name === 'look') { setLook(x.value); render(); }
+  if (x.name === 'lang') { setLang(x.value); render(); sync(); } if (x.name === 'look') { setLook(x.value); render(); }
   if (x.id === 'f-d') { filter.d = x.value; render(); } if (x.id === 'f-c') { filter.c = x.value; render(); }
   if (x.id === 'd-who') run(async () => { api.become(x.value); me = await api.rpc('me'); if (view.name === 'chat') { location.hash = 'e-' + view.id; } });
   if (x.id === 'd-time' && x.value) { api.skipTo(+x.value); run(async () => { me = await api.rpc('me'); }); }
   if (x.id === 'n-min' && +x.value > +$('#n-max').value) $('#n-max').value = x.value; });
 addEventListener('input', ev => { if (ev.target.id === 'n-s') $('#spont').hidden = !(new Date(ev.target.value) - api.now() < 864e5); });
+const sync = () => { if (api && !api.demo && me && !me.banned) pushSync(api, lang).catch(console.error); };
 async function pending() {
   const i = location.hash.match(/^#i-([\w-]{4,20})$/); if (i) { if (!me) { invite = i[1]; try { sessionStorage.setItem('of-inv', invite); } catch {} } history.replaceState(null, '', '#feed'); }
   const m = location.hash.match(/^#k-([0-9a-f-]{36})-(\d{6})$/); if (!m || !me || me.banned) return; try { await checkin(m[1], m[2]); } catch (e) { fail(e); } history.replaceState(null, '', '#e-' + m[1]); }
@@ -282,5 +292,6 @@ try {
   ({ api } = await import('./api.js')); clearTimeout(slow);
   if (api.loggedIn()) me = await api.rpc('me').catch(e => { if (e.code !== 'no_login') throw e; return null; });
   try { invite = sessionStorage.getItem('of-inv') || ''; } catch {}
-  await pending(); await render();
+  await pending(); await render(); sync();
+  onOpen(u => { if (location.hash === u) render(); else location.hash = u; });
 } catch (e) { console.error(e); if ($('#boot')) $('#boot').textContent = t(e.code === 'offline' ? 'e_offline' : 'e_'); }

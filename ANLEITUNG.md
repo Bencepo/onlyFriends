@@ -28,7 +28,13 @@ Im GitHub-Repo unter **Settings > Pages** bei Source **Deploy from a branch** w�
 - **Passwort vergessen:** Du setzt es im Supabase-Dashboard unter Authentication neu.
 - **Pause:** Kostenlose Projekte pausieren nach einer Woche ohne Aktivität. Ein Klick im Dashboard startet sie wieder.
 - **E-Mail-Adressen sind ungeprüft.** Eine Sperre hält jemanden mit neuer Adresse nur ab, solange er keinen neuen Einladungscode bekommt.
-- **Vor der Öffnung für Fremde** fehlen noch: Impressum, Datenschutzerklärung, SMS-Prüfung, Push-Nachrichten.
+- **Vor der Öffnung für Fremde** fehlen noch: Impressum, Datenschutzerklärung, SMS-Prüfung.
+
+## Benachrichtigungen
+
+Die Datenbank legt Hinweise in `app.outbox` ab, die Edge Function `supabase/functions/push` verschickt sie. Bei einem neuen Projekt: Function ohne JWT-Prüfung hochladen und ihre URL in `app.push_keys` eintragen. Die Schlüssel erzeugt sie beim ersten Aufruf selbst. Auf dem iPhone geht es nur mit der App auf dem Home-Bildschirm.
+
+Nach Änderungen an CSS oder JavaScript `npm run version-stamp` ausführen, sonst schlägt der Test fehl.
 
 ## Regeln ändern
 
