@@ -1,5 +1,5 @@
 import { t, has, lang, setLang, CATS, TRAITS, DISTRICTS, QUIZ, cat, trait } from './i18n.js';
-import { LOOKS, look, setLook, fig, figOf, head, scene } from './look.js';
+import { LOOKS, look, setLook, fig, figOf, head, scene, duo, apart } from './look.js';
 import { pushState, pushOn, pushOff, pushSync, onOpen } from './push.js';
 import { CONTACT, BASE, NATIVE } from './config.js';
 const $ = s => document.querySelector(s), main = $('#main');
@@ -29,7 +29,7 @@ const ask = (h, p, ok, no = t('back')) => new Promise(res => {
 });
 
 /* Jede Figur ist ein Mensch (bunt: du und wen du schon getroffen hast, gestrichelt: noch fremd), jeder gestrichelte Kreis ein freier Platz, kräftig bis zur Mindestzahl */
-const tone = c => 'c' + Object.keys(CATS).indexOf(c) % 3, icon = c => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${CATS[c]?.[2] ?? ''}</svg>`;
+const tone = c => 'c' + Object.keys(CATS).indexOf(c) % 3, badge = (c, k) => duo(CATS[c]?.[2] ?? '', k), icon = c => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${CATS[c]?.[2] ?? ''}</svg>`;
 function crew(e, people) {
   return `<div class="crew ${people && e.max > 10 ? 'many' : ''}" role="img" aria-label="${esc(t('seats', e))}">${Array.from({ length: e.max }, (_, i) => { const p = people?.[i];
     return i >= e.n ? `<i class="${i < e.min ? 'min' : ''}"></i>` : p ? `<span class="${p.present ? 'here' : ''}">${fig(i, !p.known)}</span>` : fig(i, i >= (e.known ?? 0)); }).join('')}</div>`;
@@ -47,7 +47,7 @@ function state(e) {
 const tags = e => (e.repeats ? `<span class="pill">${t('rep_' + e.repeats)}</span>` : '') + (e.held && ['open', 'on'].includes(e.status) ? `<span class="pill">${esc(t('held', { n: e.held }))}</span>` : '');
 function card(e) {
   const [c, s] = state(e), fit = !e.me && me.interests.includes(e.category);
-  return `<a class="ev ${tone(e.category)}" href="#e-${esc(e.id)}"><div class="top"><h3>${esc(cat(e.category))}</h3>${icon(e.category)}</div><p class="meta">${esc(when(e.starts))}, ${esc(DISTRICTS[e.district])}</p>${crew(e)}
+  return `<a class="ev ${tone(e.category)}" href="#e-${esc(e.id)}"><div class="top"><h3>${esc(cat(e.category))}</h3>${badge(e.category)}</div><p class="meta">${esc(when(e.starts))}, ${esc(DISTRICTS[e.district])}</p>${crew(e)}
   <div class="row" style="gap:6px"><span class="pill ${c}">${esc(s)}</span>${e.spontaneous && e.status !== 'done' && e.status !== 'cancelled' ? `<span class="pill y">${t('spont')}</span>` : ''}${tags(e)}${e.me && !e.me.left ? `<span class="pill">${t(e.me.role === 'host' ? 'hosting' : 'joined')}</span>` : fit ? `<span class="pill">${t('for_you')}</span>` : ''}</div></a>`;
 }
 const opts = (o, sel) => Object.entries(o).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${esc(v)}</option>`).join('');
@@ -57,7 +57,7 @@ const looks = () => `<div class="looks" role="group" aria-label="${t('look')}">$
 let seen = null;
 async function previewBox() {
   if (!invite || !api.open) return ''; if (seen?.code !== invite) seen = { code: invite, l: await api.open('preview', { code: invite }).catch(() => []) ?? [] };
-  return seen.l.length ? `<div class="stack"><h3>${t('preview_h')}</h3>${seen.l.map(e => `<div class="ev ${tone(e.category)}"><div class="top"><h3>${esc(cat(e.category))}</h3>${icon(e.category)}</div><p class="meta">${esc(when(e.starts))}, ${esc(DISTRICTS[e.district])}</p>${crew(e)}<p class="meta" style="margin-bottom:0">${esc(t(e.n === 1 ? 'wait_1' : 'wait', e))}</p></div>`).join('')}</div>` : '';
+  return seen.l.length ? `<div class="stack"><h3>${t('preview_h')}</h3>${seen.l.map(e => `<div class="ev ${tone(e.category)}"><div class="top"><h3>${esc(cat(e.category))}</h3>${badge(e.category)}</div><p class="meta">${esc(when(e.starts))}, ${esc(DISTRICTS[e.district])}</p>${crew(e)}<p class="meta" style="margin-bottom:0">${esc(t(e.n === 1 ? 'wait_1' : 'wait', e))}</p></div>`).join('')}</div>` : '';
 }
 async function wishBox() {
   const l = await api.rpc('wishes'), by = Object.fromEntries(l.map(w => [w.category, w])), go = l.filter(w => w.n >= 3);
@@ -88,7 +88,7 @@ const views = {
       ${p === null ? `<button class="link" data-do="rule" data-n="0">${t('rules_btn')}</button>` : `<div class="box" role="status"><p><b>${t(p === 0 ? 'quiz_ok' : 'quiz_no')}</b> ${L(q[4])}${p === 0 ? '' : ' ' + t('quiz_again')}</p></div><button class="btn wide" data-do="nextQ">${t('next')}</button>`}</div>`;
     }
     const m = RULES.length, n = ruleNo + 1, end = n === m;
-    return `<div class="rule"><p class="soft">${t('step', { n, m })}</p><div class="steps" aria-hidden="true">${RULES.map((_, i) => `<i class="${i <= ruleNo ? 'on' : ''}"></i>`).join('')}</div><div class="rule-ic">${RULES[ruleNo]}</div><h1 tabindex="-1">${t('ru' + n)}</h1><p>${t(`ru${n}_p`)}</p>
+    return `<div class="rule"><p class="soft">${t('step', { n, m })}</p><div class="steps" aria-hidden="true">${RULES.map((_, i) => `<i class="${i <= ruleNo ? 'on' : ''}"></i>`).join('')}</div>${duo(RULES[ruleNo].replace(/^<svg[^>]*>|<\/svg>$/g, ''), 'big')}<h1 tabindex="-1">${t('ru' + n)}</h1><p>${t(`ru${n}_p`)}</p>
     <button class="btn wide" data-do="rule" data-n="${n}">${t(end ? 'to_quiz' : 'got_it')}</button>${ruleNo ? `<button class="link" data-do="rule" data-n="${ruleNo - 1}">${ic.back}${t('back')}</button>` : me ? backTo('profile') : `<button class="link" data-do="logout">${t('logout')}</button>`}${me ? '' : langs()}</div>`;
   },
   async onboard() {
@@ -101,11 +101,11 @@ const views = {
     const all = (await api.rpc('feed')).filter(e => ms(e.starts) > api.now() && ['open', 'on'].includes(e.status));
     const l = all.filter(e => (!filter.d || e.district === filter.d) && (!filter.c || e.category === filter.c));
     return `<h1>${t('feed_h')}</h1>${await pushBox(true)}<div class="bar"><select id="f-d" aria-label="${t('district')}"><option value="">${t('all_d')}</option>${opts(DISTRICTS, filter.d)}</select><select id="f-c" aria-label="${t('c_what')}"><option value="">${t('all_c')}</option>${opts(Object.fromEntries(Object.keys(CATS).map(k => [k, cat(k)])), filter.c)}</select></div>
-    ${l.length ? `<div class="list">${l.map(card).join('')}</div>` : `<div class="none"><p>${t('empty_feed')}</p><a class="btn" href="#new" style="text-decoration:none">${t('create')}</a></div>`}${await wishBox()}`;
+    ${l.length ? `<div class="list">${l.map(card).join('')}</div>` : `<div class="none">${apart()}<p>${t('empty_feed')}</p><a class="btn" href="#new" style="text-decoration:none">${t('create')}</a></div>`}${await wishBox()}`;
   },
   async mine() {
     const l = (await api.rpc('feed')).filter(e => e.me && !e.me.left), up = l.filter(e => ms(e.ends) + 864e5 > api.now() && ['open', 'on'].includes(e.status)), old = l.filter(e => !up.includes(e)).reverse();
-    return `<h1>${t('mine')}</h1>${l.length ? '' : `<div class="none" style="margin-top:18px"><p>${t('empty_mine')}</p><a class="btn" href="#feed" style="text-decoration:none">${t('discover')}</a></div>`}
+    return `<h1>${t('mine')}</h1>${l.length ? '' : `<div class="none" style="margin-top:18px">${apart()}<p>${t('empty_mine')}</p><a class="btn" href="#feed" style="text-decoration:none">${t('discover')}</a></div>`}
     ${up.length ? `<h2 class="group">${t('upcoming')}</h2><div class="list">${up.map(card).join('')}</div>` : ''}${old.length ? `<h2 class="group">${t('past')}</h2><div class="list">${old.map(card).join('')}</div>` : ''}`;
   },
   async new(c) {
@@ -143,7 +143,7 @@ const views = {
     const person = (p, i) => `<div class="person"><span class="ava ${p.present ? 'here' : ''}">${fig(i, !p.known)}</span><div class="nm"><b>${esc(p.name)}</b>${p.role !== 'guest' ? ` <span class="pill" style="background:var(--card)">${t(p.role)}</span>` : ''}<small>${esc(p.verdict ? t('v_' + p.verdict) : p.present ? t('is_here') : p.objected ? t('says_here') : p.offered ? t('co_offered') : score(p.score))}</small></div>
       ${p.id === me.id ? '' : `${after && p.present ? `<button class="btn small ${p.again ? '' : 'alt'}" aria-pressed="${p.again}" data-do="again" data-p="${esc(p.id)}" data-v="${p.again ? '' : 1}">${t(p.mutual ? 'again_both' : 'again')}</button>` : ''}${reviewing && !p.present && lead ? `<button class="btn alt small" style="background:var(--bg)" data-do="confirm" data-p="${esc(p.id)}">${t('confirm')}</button>` : reviewing && !p.present && p.objected && !lead ? p.vouched ? `<span class="soft">${t('confirmed')}</span>` : `<button class="btn small" data-do="vouch" data-p="${esc(p.id)}">${t('confirm')}</button>` : ''}
       ${host && before && live && p.role === 'guest' && !p.offered ? `<button class="link" data-do="offer" data-p="${esc(p.id)}">${t('make_co')}</button>` : ''}${e.purged ? '' : `<button class="link" data-do="report" data-p="${esc(p.id)}" data-n="${esc(p.name)}" aria-label="${esc(t('report_h', p))}">${ic.flag}</button>`}`}</div>`;
-    return `${backTo(m ? 'mine' : 'feed')}<div class="two"><div class="stack"><div class="hero ${tone(e.category)}">${icon(e.category)}${crew(e, e.people)}${mood ? `<h2>${esc(mood[0])}</h2>${mood[1] ? `<p>${esc(mood[1])}</p>` : ''}` : ''}</div></div><div class="stack"><div><h1>${esc(cat(e.category))}</h1><div class="row" style="gap:6px;margin-top:10px"><span class="pill ${c}" style="${c ? '' : 'background:var(--card)'}">${esc(s)}</span>${e.spontaneous ? `<span class="pill y">${t('spont')}</span>` : ''}${tags(e).replaceAll('class="pill"', 'class="pill" style="background:var(--card)"')}<span class="soft">${esc(t('seats', e))}</span></div>
+    return `${backTo(m ? 'mine' : 'feed')}<div class="two"><div class="stack"><div class="hero ${tone(e.category)}">${badge(e.category, 'big')}${crew(e, e.people)}${mood ? `<h2>${esc(mood[0])}</h2>${mood[1] ? `<p>${esc(mood[1])}</p>` : ''}` : ''}</div></div><div class="stack"><div><h1>${esc(cat(e.category))}</h1><div class="row" style="gap:6px;margin-top:10px"><span class="pill ${c}" style="${c ? '' : 'background:var(--card)'}">${esc(s)}</span>${e.spontaneous ? `<span class="pill y">${t('spont')}</span>` : ''}${tags(e).replaceAll('class="pill"', 'class="pill" style="background:var(--card)"')}<span class="soft">${esc(t('seats', e))}</span></div>
       <div class="facts"><div>${ic.clock}<span>${esc(when(e.starts))} – ${time(e.ends)}${e.status === 'open' ? `<br><span class="soft">${esc(t('decide', { t: when(e.decide) }))}</span>` : e.status === 'on' && !doorOpen && now < ms(e.starts) ? `<br><span class="soft">${esc(t('door_soon', { t: time(ms(e.starts) - 18e5) }))}</span>` : ''}</span></div>
       <div>${ic.pin}<span>${esc(DISTRICTS[e.district])}${e.place ? `<br><b>${esc(e.place)}</b>` : m ? '' : `<br><span class="soft">${t('place_hidden')}</span>`}</span></div>
       ${e.traits.length ? `<div>${ic.info}<span>${e.traits.map(x => esc(trait(x))).join(', ')}</span></div>` : ''}${!m && e.host ? `<div>${ic.me}<span>${t('host')}: <b>${esc(e.host.name)}</b><br><span class="soft">${esc(score(e.host.score))}</span></span></div>` : ''}</div></div>
@@ -159,7 +159,7 @@ const views = {
   },
   async profile() {
     const c = await api.rpc('circle');
-    return `<div style="max-width:640px;margin:auto" class="form"><div class="row" style="gap:16px"><span class="ava" style="width:84px;height:94px">${figOf(me.id)}</span><div><h1>${esc(me.name)}</h1><p class="soft">${esc(score(me.score))}${me.score.hosted ? `<br>${esc(t('hosted', { n: me.score.hosted }))}` : ''}</p></div></div>
+    return `<div style="max-width:640px;margin:auto" class="form"><div class="row" style="gap:16px"><span class="ava me">${figOf(me.id)}</span><div><h1>${esc(me.name)}</h1><p class="soft">${esc(score(me.score))}${me.score.hosted ? `<br>${esc(t('hosted', { n: me.score.hosted }))}` : ''}</p></div></div>
     ${me.admin ? `<a class="btn butter" href="#admin" style="text-decoration:none">${ic.shield}${t('admin')}</a>` : ''}
     <form data-form="profile"><label class="f">${t('district')}<select id="p-d" name="district">${opts(DISTRICTS, me.district)}</select></label><fieldset><legend>${t('interests')}</legend>${catChips('checkbox', 'interests', me.interests)}</fieldset><button class="btn">${t('save')}</button></form>
     <div class="box"><h2>${t('friends_h')}</h2>${c.met ? `<p><b>${esc(t(c.met === 1 ? 'met_1' : 'met', { n: c.met }))}</b></p>` : ''}${c.friends.map(p => `<div class="person"><span class="ava">${figOf(p.id)}</span><div class="nm"><b>${esc(p.name)}</b></div><button class="link" data-do="unfriend" data-p="${esc(p.id)}">${t('remove')}</button></div>`).join('') || `<p>${t('friends_none')}</p>`}</div>
