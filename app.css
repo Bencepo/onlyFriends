@@ -90,3 +90,7 @@ dialog::backdrop{background:#1b0f13b3}dialog .stack{gap:16px}
 .land{display:grid;gap:26px;align-items:center}.land .tbl{max-width:170px;margin:auto}@media(min-width:760px){.land .tbl{max-width:340px}.land{grid-template-columns:1fr 1fr;padding-top:5vh}}
 .codes{display:flex;flex-wrap:wrap;gap:8px}.codes button{font:700 17px Familjen,sans-serif;background:var(--card);border-radius:12px;padding:0 14px;min-height:46px;letter-spacing:.04em}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.rule{max-width:480px;margin:auto;display:grid;gap:18px}.rule .link{justify-self:center}.rule>p:not(.soft){font-size:18px;min-height:7.5em}
+.steps{display:flex;gap:6px}.steps i{flex:1;height:7px;border-radius:9px;background:var(--line)}.steps i.on{background:var(--red)}
+.rule-ic{width:104px;height:104px;border-radius:50%;background:var(--butter);color:#27121a;display:grid;place-content:center;margin-top:10px}.rule-ic .i{width:52px;height:52px}

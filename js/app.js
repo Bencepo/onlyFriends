@@ -5,6 +5,8 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const I = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 const ic = { list: I('M4 6h16M4 12h16M4 18h10'), mine: I('M5 5h14v15H5zM5 9h14M9 3v4M15 3v4M9 14l2 2 4-4'), plus: I('M12 5v14M5 12h14'), me: I('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-5 4-7 8-7s8 2 8 7'),
   clock: I('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2'), pin: I('M12 21c5-6 7-9 7-12a7 7 0 0 0-14 0c0 3 2 6 7 12zM12 11h.01'), back: I('M15 5l-7 7 7 7'), info: I('M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5M12 8h.01'), chat: I('M4 5h16v11H9l-5 4z'), link: I('M10 14l4-4M8 11l-2 2a4 4 0 0 0 5 5l2-2M16 13l2-2a4 4 0 0 0-5-5l-2 2'), flag: I('M6 21V4h11l-2 4 2 4H6'), shield: I('M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z') };
+/* Regeln beim Einstieg, eine pro Seite; Texte: ru1 bis ru6 in i18n.js */
+const RULES = [ic.mine, I('M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 20h2M20 18v2h-2'), ic.me, I('M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-4 3-6 6-6s6 2 6 6M16 14c3 0 6 2 6 6'), ic.shield, I('M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3')];
 const fmt = (d, o) => new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', o).format(new Date(d));
 const day = d => fmt(d, { weekday: 'short', day: 'numeric', month: 'short' }), time = d => fmt(d, { hour: '2-digit', minute: '2-digit' });
 const when = d => { const a = new Date(api.now()), b = new Date(d), n = Math.round((new Date(b).setHours(0, 0, 0, 0) - new Date(a).setHours(0, 0, 0, 0)) / 864e5);
@@ -12,7 +14,7 @@ const when = d => { const a = new Date(api.now()), b = new Date(d), n = Math.rou
 const score = s => !s?.total ? t('score_new') : t('score', s);
 const ms = d => new Date(d).getTime();
 
-let api, me = null, authMode = 'signup', timer = null, last = '', dirty = null, filter = { d: '', c: '' }, runId = 0;
+let api, me = null, authMode = 'signup', timer = null, last = '', dirty = null, filter = { d: '', c: '' }, runId = 0, ruleNo = 0, rulesOk = false;
 
 function toast(m) { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3200); }
 const fail = e => { console.error(e); toast(t(has('e_' + e.code) ? 'e_' + e.code : 'e_')); };
@@ -61,10 +63,15 @@ const views = {
     <form data-form="auth"><label class="f">${t('email')}<input id="em" name="email" type="email" autocomplete="email" required></label><label class="f">${t('password')}<input id="pw" name="password" type="password" minlength="8" autocomplete="${up ? 'new' : 'current'}-password" required></label>
     <button class="btn">${t(up ? 'signup' : 'login')}</button></form><button class="link" data-do="mode">${t(up ? 'to_login' : 'to_signup')}</button>${langs()}<details><summary class="link">${t('privacy')}</summary><p>${t('privacy_p')}</p>${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</details></div></div>`;
   },
+  async rules() {
+    const m = RULES.length, n = ruleNo + 1, end = n === m;
+    return `<div class="rule"><p class="soft">${t('step', { n, m })}</p><div class="steps" aria-hidden="true">${RULES.map((_, i) => `<i class="${i <= ruleNo ? 'on' : ''}"></i>`).join('')}</div><div class="rule-ic">${RULES[ruleNo]}</div><h1 tabindex="-1">${t('ru' + n)}</h1><p>${t(`ru${n}_p`)}</p>
+    <button class="btn wide" data-do="rule" data-n="${n}">${t(!end ? 'got_it' : me ? 'rules_done' : 'agree')}</button>${ruleNo ? `<button class="link" data-do="rule" data-n="${ruleNo - 1}">${ic.back}${t('back')}</button>` : me ? backTo('profile') : `<button class="link" data-do="logout">${t('logout')}</button>`}${me ? '' : langs()}</div>`;
+  },
   async onboard() {
     return `<form data-form="onboard" style="max-width:560px;margin:auto"><h1>${t('welcome_h')}</h1><label class="f">${t('code')}<input id="o-code" name="code" required autocapitalize="characters" autocomplete="off"></label><label class="f">${t('first')}<input id="o-name" name="name" required minlength="2" maxlength="24" autocomplete="given-name"></label>
     <label class="f">${t('district')}<select id="o-d" name="district">${opts(DISTRICTS, 'mitte')}</select></label><fieldset><legend>${t('interests')}</legend>${catChips('checkbox', 'interests', [])}</fieldset>
-    <label class="check"><input type="checkbox" id="o-a" name="adult" required>${t('adult')}</label><label class="check"><input type="checkbox" id="o-r" required>${t('rules')}</label><button class="btn">${t('start')}</button><button type="button" class="link" data-do="logout">${t('logout')}</button></form>`;
+    <label class="check"><input type="checkbox" id="o-a" name="adult" required>${t('adult')}</label><button class="btn">${t('start')}</button><button type="button" class="link" data-do="rule" data-n="0">${t('rules_btn')}</button><button type="button" class="link" data-do="logout">${t('logout')}</button></form>`;
   },
   async banned() { return `<div class="none"><h1>${t('banned_h')}</h1><p>${esc(t('banned_p', { r: t('r_' + me.ban_reason) }))}</p>${CONTACT ? `<p>${esc(CONTACT)}</p>` : ''}<button class="btn alt" data-do="logout">${t('logout')}</button></div>`; },
   async feed() {
@@ -125,7 +132,7 @@ const views = {
     return `<div style="max-width:640px;margin:auto" class="form"><div class="row" style="gap:16px"><span class="ava" style="width:74px;height:74px;font-size:32px">${esc([...me.name][0].toUpperCase())}</span><div><h1>${esc(me.name)}</h1><p class="soft">${esc(score(me.score))}${me.score.hosted ? `<br>${esc(t('hosted', { n: me.score.hosted }))}` : ''}</p></div></div>
     ${me.admin ? `<a class="btn butter" href="#admin" style="text-decoration:none">${ic.shield}${t('admin')}</a>` : ''}
     <form data-form="profile"><label class="f">${t('district')}<select id="p-d" name="district">${opts(DISTRICTS, me.district)}</select></label><fieldset><legend>${t('interests')}</legend>${catChips('checkbox', 'interests', me.interests)}</fieldset><button class="btn">${t('save')}</button></form>
-    <div class="stack"><h2>${t('language')}</h2>${langs()}</div><div class="box"><h2>${t('privacy')}</h2><p>${t('privacy_p')}</p>${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</div>
+    <div class="stack"><h2>${t('language')}</h2>${langs()}</div><div class="box"><h2>${t('rules_h')}</h2><a class="link" href="#rules" style="justify-self:start">${t('rules_btn')}</a></div><div class="box"><h2>${t('privacy')}</h2><p>${t('privacy_p')}</p>${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</div>
     <div class="row">${api.demo ? '' : `<button class="link" data-do="logout">${t('logout')}</button>`}<button class="link" data-do="del">${t('del')}</button></div></div>`;
   },
   async admin() {
@@ -138,11 +145,11 @@ const greet = e => { if (e.welcome) setTimeout(() => open(`<h2>${esc(e.host?.nam
 const view = { name: '', id: null, e: null };
 
 function route() {
-  if (!api.loggedIn()) return ['auth']; if (!me) return ['onboard']; if (me.banned) return ['banned'];
+  if (!api.loggedIn()) return ['auth']; if (!me) return [rulesOk ? 'onboard' : 'rules']; if (me.banned) return ['banned'];
   const h = location.hash.slice(1), U = '[0-9a-f-]{36}'; let m;
   if (m = h.match(new RegExp(`^e-(${U})$`))) return ['event', m[1]];
   if (m = h.match(new RegExp(`^c-(${U})$`))) return ['chat', m[1]];
-  return [['mine', 'new', 'profile'].includes(h) || h === 'admin' && me.admin ? h : 'feed'];
+  return [['mine', 'new', 'profile', 'rules'].includes(h) || h === 'admin' && me.admin ? h : 'feed'];
 }
 async function render(fresh = true) {
   const run = ++runId, [name, id] = route();
@@ -161,7 +168,7 @@ async function render(fresh = true) {
   if (moved) scrollTo(0, name === 'chat' ? 1e9 : 0);
   $('#top').innerHTML = `<div class="in"><a class="logo" href="#feed" style="text-decoration:none"><svg viewBox="0 0 30 30" aria-hidden="true"><circle class="t" cx="15" cy="16" r="6"/><circle class="s" cx="15" cy="5" r="3.2"/><circle class="s" cx="24.5" cy="21.5" r="3.2"/><circle class="s" cx="5.5" cy="21.5" r="3.2"/></svg>OnlyFriends</a></div>`;
   const inApp = me && !me.banned && api.loggedIn(); $('#tabs').hidden = !inApp;
-  if (inApp) $('#tabs').innerHTML = `<div class="in">${[['feed', 'discover', ic.list], ['mine', 'mine', ic.mine], ['new', 'create', ic.plus], ['profile', 'profile', ic.me]].map(([h, k, i]) => `<a href="#${h}" ${name === h || h === 'profile' && name === 'admin' ? 'aria-current="page"' : ''}>${i}${t(k)}</a>`).join('')}</div>`;
+  if (inApp) $('#tabs').innerHTML = `<div class="in">${[['feed', 'discover', ic.list], ['mine', 'mine', ic.mine], ['new', 'create', ic.plus], ['profile', 'profile', ic.me]].map(([h, k, i]) => `<a href="#${h}" ${name === h || h === 'profile' && ['admin', 'rules'].includes(name) ? 'aria-current="page"' : ''}>${i}${t(k)}</a>`).join('')}</div>`;
   if (api.demo) demoBar();
   clearTimeout(timer); const every = { chat: 5e3, event: 15e3, feed: 4e4, mine: 4e4 }[name];
   if (every && !api.demo) timer = setTimeout(poll, every);
@@ -215,7 +222,8 @@ const copy = async s => { try { await navigator.clipboard.writeText(s); toast(t(
 const acts = {
   shut() { dlg.close(); return true; },
   mode() { authMode = authMode === 'signup' ? 'login' : 'signup'; },
-  logout() { api.logout(); me = null; location.hash = ''; },
+  rule(d) { ruleNo = +d.n; rulesOk = ruleNo >= RULES.length; if (rulesOk) { ruleNo = 0; if (me) location.hash = 'profile'; } scrollTo(0, 0); },
+  logout() { api.logout(); me = null; rulesOk = false; ruleNo = 0; location.hash = ''; },
   async join() { const e = view.e, free = !e.spontaneous && ms(e.starts) - api.now() > 864e5; if (!await ask(t('join_h'), free ? t('join_free', { t: when(ms(e.starts) - 864e5) }) : t('join_hard'), t('join'))) return true; await api.rpc('join_event', { event: e.id }); toast(t('joined')); },
   async leave(d) { if (!await ask(t('leave_h'), t(d.late ? 'leave_late' : 'leave_free'), t('leave'))) return true; await api.rpc('leave_event', { event: view.id }); },
   async cancel(d) { if (!await ask(t('cancel_h'), d.late && view.e.n > 1 ? t('leave_late') : '', t('cancel_ev'))) return true; await api.rpc('cancel_event', { event: view.id }); },
