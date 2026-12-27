@@ -36,6 +36,14 @@ Die Datenbank legt Hinweise in `app.outbox` ab, die Edge Function `supabase/func
 
 Nach Änderungen an CSS oder JavaScript `npm run version-stamp` ausführen, sonst schlägt der Test fehl.
 
+## Adresse, Mail oder Namen wechseln
+
+Kontaktadresse und Webadresse stehen in `js/config.js`, dazu die Adresse in `index.html` (Vorschaubild) und in `supabase/functions/push`. Mit einer eigenen Domain (GitHub: Settings > Pages > Custom domain) leitet GitHub die alten Links weiter. Wer die App nutzt, muss sich danach einmal neu anmelden und Benachrichtigungen neu einschalten. Der Anzeigename der iOS-App steht in `capacitor.config.json` und `ios/App/App/Info.plist`. Nur die `appId` lässt sich nach dem ersten Hochladen im App Store nicht mehr ändern.
+
+## iOS-App
+
+`npm run ios` überträgt den Webcode in das Xcode-Projekt unter `ios/`. GitHub baut die App bei jeder Änderung und legt einen Screenshot aus dem iPhone-Simulator ab (Actions > iOS bauen).
+
 ## Regeln ändern
 
 Alle Regeln stehen in `schema.txt`. Die Demo nutzt dieselbe Datei. Für den Server muss die geänderte Funktion zusätzlich im SQL Editor ausgeführt werden.

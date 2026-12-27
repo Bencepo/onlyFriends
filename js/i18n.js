@@ -4,7 +4,7 @@ export let lang = saved || (navigator.language?.startsWith('de') ? 'de' : 'en');
 export const setLang = l => { lang = l; document.documentElement.lang = l; try { localStorage.setItem('of-lang', l); } catch {} };
 document.documentElement.lang = lang;
 const D = {
-  tagline: ['Komm aus deinem Loch.', 'Get out of your hole.'], tagline_feuer: ['Gruppe sucht noch dich.', 'This group needs you.'],
+  tagline: ['Komm aus deinem Loch.', 'Get out of your hole.'], tagline_kritzel: ['Komm vorbei. Echt jetzt.', 'Come over. For real.'], tagline_plakat: ['Raus mit dir.', 'Out you go.'], tagline_mosh: ['Ab in den Pit.', 'Into the pit.'], tagline_feuer: ['Gruppe sucht noch dich.', 'This group needs you.'],
   intro: ['Echte Treffen in kleinen Gruppen. Keine Profiltexte, kein Dating.', 'Real meetups in small groups. No bios, no dating.'],
   login: ['Anmelden', 'Log in'], signup: ['Konto erstellen', 'Create account'], email: ['E-Mail', 'Email'], password: ['Passwort (mindestens 8 Zeichen)', 'Password (at least 8 characters)'],
   to_signup: ['Neu hier? Konto erstellen', 'New here? Create an account'], to_login: ['Schon dabei? Anmelden', 'Already in? Log in'],
@@ -25,7 +25,7 @@ const D = {
   ru5: ['Null Toleranz', 'Zero tolerance'], ru5_p: ['Belästigung, Diskriminierung und Extremismus führen zur dauerhaften Sperre. Melde Vorfälle direkt beim Treffen in der App. Jede Meldung wird von einem Menschen geprüft.', 'Harassment, discrimination and extremism lead to a permanent ban. Report incidents on the meetup page in the app. A person reviews every report.'],
   ru6: ['So wenig Daten wie möglich', 'As little data as possible'], ru6_p: ['Dein Standort wird nie abgefragt. Chat und Treffpunkt werden 48 Stunden nach dem Treffen gelöscht, außer eine Meldung ist offen. Was andere dort schreiben, bleibt in der Gruppe.', 'We never ask for your location. The chat and meeting point are deleted 48 hours after the meetup unless a report is open. What others write there stays in the group.'],
   discover: ['Entdecken', 'Discover'], mine: ['Meine', 'Mine'], create: ['Neues Treffen', 'New meetup'], profile: ['Profil', 'Profile'], admin: ['Verwaltung', 'Admin'],
-  feed_h: ['Wer trifft sich?', "Who's meeting?"], feed_h_feuer: ['Wer ist am Feuer?', "Who's at the fire?"], all_d: ['Alle Stadtteile', 'All districts'], all_c: ['Alles', 'Everything'],
+  feed_h: ['Wer trifft sich?', "Who's meeting?"], feed_h_kritzel: ['Was geht?', "What's up?"], feed_h_plakat: ['Diese Woche', 'This week'], feed_h_mosh: ['Tourdaten', 'Tour dates'], feed_h_feuer: ['Wer ist am Feuer?', "Who's at the fire?"], all_d: ['Alle Stadtteile', 'All districts'], all_c: ['Alles', 'Everything'],
   empty_feed: ['Gerade ist nichts geplant. Mach den Anfang.', 'Nothing planned right now. Start something.'], empty_mine: ['Du bist noch bei keinem Treffen dabei.', "You haven't joined a meetup yet."],
   upcoming: ['Kommende', 'Upcoming'], past: ['Vergangene', 'Past'], spont: ['Spontan', 'Spontaneous'], for_you: ['Passt zu dir', 'Matches you'],
   seats: ['{n} von {max} Plätzen belegt', '{n} of {max} seats taken'], need: ['Noch {k} bis es stattfindet', '{k} more to make it happen'], enough: ['Genug Leute dabei', 'Enough people are in'], on: ['Findet statt', "It's on"], full: ['Voll', 'Full'], cancelled: ['Abgesagt', 'Cancelled'], done: ['Vorbei', 'Over'], running: ['Läuft gerade', 'Happening now'], review: ['Rückmeldung bis morgen', 'Feedback open for 24 h'],

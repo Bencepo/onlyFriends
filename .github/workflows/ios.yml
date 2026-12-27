@@ -2,6 +2,7 @@ name: iOS bauen
 on:
   push: { paths: ['ios/**', 'js/**', 'app.css', 'index.html', 'package.json', 'capacitor.config.json', '.github/workflows/ios.yml'] }
   workflow_dispatch:
+concurrency: { group: ios, cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
   simulator:

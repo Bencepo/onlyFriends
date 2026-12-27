@@ -1,6 +1,9 @@
 @font-face{font-family:Nunito;src:url(vendor/nunito.woff2) format("woff2");font-weight:200 1000;font-display:swap}
 @font-face{font-family:Bowlby;src:url(vendor/bowlby.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Lilita;src:url(vendor/lilita.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Anton;src:url(vendor/anton.woff2) format("woff2");font-display:swap}
+@font-face{font-family:MetalMania;src:url(vendor/metalmania.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Caveat;src:url(vendor/caveat.woff2) format("woff2");font-display:swap}
 /* Look Mäusebande (Standard) */
 :root{color-scheme:light dark;--head:Bowlby;--h1:28px;--h2:20px;--h3:18px;--edge:#17131a;--dark:#17131a;
 --main:#2b3bff;--on-main:#fff;--top:#2b3bff;--butter:#ffd21f;--c0:#ffd21f;--c1:#9fb4ff;--c2:#ffb09f;--r:18px;
@@ -10,12 +13,20 @@
 :root[data-look=feuer]{--head:Lilita;--h1:36px;--h2:25px;--h3:23px;--main:#ff8a1f;--on-main:#17131a;--top:#1f6f78;--butter:#ffe08a;--c0:#ffe08a;--c1:#a9d8d2;--c2:#ffb58a;--r:20px;
 --bg:#fff;--ink:#17131a;--soft:#4d6167;--card:#e6f1f0;--line:#b9d3d2;--link:#1b626a}
 @media(prefers-color-scheme:dark){:root[data-look=feuer]{--bg:#0d2b3e;--ink:#f3f7f5;--soft:#a9c3c9;--card:#17425a;--line:#2f6078;--link:#8fd6d0}}
+/* Look Kritzel */
+:root[data-look=kritzel]{--head:Caveat;--h1:40px;--h2:29px;--h3:27px;--edge:#1d1b19;--main:#5a2fc8;--on-main:#fff;--top:#5a2fc8;--butter:#ffd23c;--c0:#ffd23c;--c1:#5cc8f2;--c2:#ff9a7f;--r:22px;--bg:#fff;--ink:#1d1b19;--soft:#5f5a6b;--card:#f3effd;--line:#d5c9f3;--link:#5a2fc8}
+@media(prefers-color-scheme:dark){:root[data-look=kritzel]{--bg:#1c1730;--ink:#f6f2ff;--soft:#bdb3d8;--card:#2f2750;--line:#4e4380;--link:#c3adff}}
+/* Look Nachtplakat, immer dunkel */
+:root[data-look=plakat]{color-scheme:dark;--head:Anton;--h1:38px;--h2:26px;--h3:27px;--tt:uppercase;--edge:#0d0719;--main:#ffe14a;--on-main:#1a1030;--top:#1a1030;--butter:#ff77b7;--c0:#ff77b7;--c1:#ffe14a;--c2:#9d8bff;--r:0px;--bg:#1a1030;--ink:#fff;--soft:#c3b8e0;--card:#2f2350;--line:#5b4b86;--link:#ffe14a}
+/* Look Moshpit, immer dunkel */
+:root[data-look=mosh]{color-scheme:dark;--head:Anton;--h1:44px;--h2:26px;--h3:28px;--tt:uppercase;--edge:#000;--main:#c8ff2e;--on-main:#17131a;--top:#7b5cff;--butter:#ff6fae;--c0:#c8ff2e;--c1:#ff6fae;--c2:#a58fff;--r:0px;--bg:#17131a;--ink:#fff;--soft:#c5bfd0;--card:#2c2634;--line:#51485f;--link:#c8ff2e}
+[data-look=mosh] h1,[data-look=mosh] .logo{font-family:MetalMania,Impact,sans-serif;text-transform:none}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
 h1,h2,h3{font-family:var(--head),Impact,sans-serif;line-height:1.1;margin:0;font-weight:400;hyphens:auto;overflow-wrap:break-word;text-wrap:balance}
-h1{font-size:var(--h1)}h2{font-size:var(--h2)}h3{font-size:var(--h3)}p{margin:0}
+h1,h2,h3,.logo{text-transform:var(--tt,none)}h1{font-size:var(--h1)}h2{font-size:var(--h2)}h3{font-size:var(--h3)}p{margin:0}
 svg.i{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-.28em}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
@@ -105,9 +116,9 @@ dialog::backdrop{background:#0c0a12b3}dialog .stack{gap:16px}
 .here{position:relative;display:block}.here:after{content:"";position:absolute;right:-2px;bottom:0;width:18px;height:18px;border-radius:50%;border:2.5px solid #17131a;background:#25c16f}
 .crew.many .fig{width:44px;height:52px}.crew.many i{width:32px;height:32px;margin:10px 6px}
 .land{display:grid;gap:24px}.poster{border:3px solid var(--edge);border-radius:26px;overflow:hidden;background:var(--c0);color:#17131a}.poster h1{font-size:calc(var(--h1)*1.35);padding:22px 20px 14px;hyphens:none}
-[data-look=feuer] .poster{background:#1f6f78;color:#fff}
+[data-look=feuer] .poster{background:#1f6f78;color:#fff}[data-look=kritzel] .poster{background:#5a2fc8;color:#fff}[data-look=plakat] .poster{background:#8f7bff}[data-look=mosh] .poster{background:#c8ff2e}[data-look=plakat] #top,[data-look=mosh] #top{border-color:var(--main)}[data-look=plakat] :is(.btn,.chips span,.wish,.box,input,select,textarea,.poster,.none),[data-look=mosh] :is(.btn,.chips span,.wish,.box,input,select,textarea,.poster,.none){border-radius:0!important}
 @media(min-width:760px){.land{grid-template-columns:1fr 1fr;padding-top:3vh;align-items:start}}
-.looks{display:grid;grid-template-columns:1fr 1fr;gap:12px}.looks label{position:relative;font-weight:700;text-align:center}.looks input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.looks{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;font-size:13.5px}.looks label{position:relative;font-weight:700;text-align:center}.looks input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
 .looks span{display:block;border:3px solid var(--line);border-radius:18px;overflow:hidden;padding-bottom:9px;background:var(--card)}.looks .scene{width:100%;height:auto;margin-bottom:8px}.looks .maus .scene{background:#ffd21f}.looks .feuer .scene{background:#1f6f78}
 .looks input:checked+span{border-color:var(--main);background:var(--main);color:var(--on-main)}.looks input:focus-visible+span{outline:3px solid var(--butter);outline-offset:2px;box-shadow:0 0 0 2px var(--ink)}
 @media(max-width:759px){.two{display:grid;gap:20px}}.stack{align-content:start}
