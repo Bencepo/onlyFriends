@@ -14,5 +14,5 @@ setLook(look);
 const use = (id, vb, c) => `<svg class="${c}" viewBox="${vb}" aria-hidden="true"><use href="#${id}"/></svg>`;
 export const fig = (i, l = look) => use(l + i % 5, l === 'maus' ? '0 0 140 164' : '0 0 148 186', 'fig');
 export const figOf = id => fig([...String(id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7));
-export const head = () => use(look + 'Head', look === 'maus' ? '0 0 124 104' : '0 0 132 112', 'head');
+export const head = () => use(...(look === 'maus' ? ['maus2', '0 0 140 164'] : ['feuer0', '0 0 148 186']), 'head');
 export const scene = (l = look) => use(l + 'Scene', '0 0 390 298', 'scene');
