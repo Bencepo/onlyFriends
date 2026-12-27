@@ -15,6 +15,7 @@ create table app.profiles (
   admin boolean not null default false,
   banned_at timestamptz,
   ban_reason text,
+  avatar text check (avatar ~ '^[a-z]{1,12}-[0-9](-[a-z0]{1,12}){3}$'),   -- Baukasten in js/avatar.js, null = Kostuem des Looks
   created_at timestamptz not null default now()
 );
 create table app.invites (
@@ -216,6 +217,9 @@ create or replace function app.card(e app.events, me uuid) returns jsonb languag
     'repeats', e.repeats, 'held', app.held(e), 'for_me', app.active(e.id) + case when app.is_new(me) then 0 else app.held(e) end < e.max_n,
     'host', (select jsonb_build_object('id', p.id, 'name', p.name, 'score', app.score(p.id)) from app.profiles p where p.id = e.host),
     'known', case when m.person is not null and m.left_at is null then (select count(*) from app.members k where k.event = e.id and k.left_at is null and (k.person = me or app.known(me, k.person))) else 0 end,
+    -- Avatare von mir und allen, die ich schon getroffen habe
+    'faces', case when m.person is not null and m.left_at is null then (select jsonb_agg(p.avatar order by k.person <> me, k.joined_at) from app.members k join app.profiles p on p.id = k.person
+        where k.event = e.id and k.left_at is null and (k.person = me or app.known(me, k.person))) end,
     'place', case when m.person is not null and m.left_at is null then e.place end,
     'me', case when m.person is not null then jsonb_build_object('role', m.role, 'offered', m.offered, 'go', m.go,
         'left', m.left_at is not null, 'late', m.left_late, 'present', m.present, 'objected', m.objected, 'verdict', m.verdict) end)
@@ -242,7 +246,7 @@ begin
   select * into p from app.profiles where id = auth.uid();
   if p.id is null then return null; end if;
   return jsonb_build_object('id', p.id, 'name', p.name, 'interests', p.interests, 'district', p.district,
-    'admin', p.admin, 'banned', p.banned_at is not null, 'ban_reason', p.ban_reason, 'score', app.score(p.id), 'now', app.now());
+    'admin', p.admin, 'avatar', p.avatar, 'banned', p.banned_at is not null, 'ban_reason', p.ban_reason, 'score', app.score(p.id), 'now', app.now());
 end $$;
 
 create or replace function public.join_app(code text, name text, interests text[], district text, adult boolean)
@@ -265,6 +269,13 @@ create or replace function public.update_me(interests text[], district text) ret
 language plpgsql security definer set search_path = '' as $$
 begin
   update app.profiles p set interests = update_me.interests[1:12], district = update_me.district where p.id = app.uid();
+  return public.me();
+end $$;
+
+create or replace function public.set_avatar(avatar text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  update app.profiles p set avatar = set_avatar.avatar where p.id = app.uid();
   return public.me();
 end $$;
 
@@ -297,7 +308,7 @@ begin
   if m.person is not null and m.left_at is null then
     j := j || jsonb_build_object(
       'people', (select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'role', x.role, 'offered', x.offered,
-          'known', p.id = me or app.known(me, p.id), 'go', x.go, 'present', x.present, 'objected', x.objected, 'verdict', x.verdict, 'score', app.score(p.id),
+          'avatar', p.avatar, 'known', p.id = me or app.known(me, p.id), 'go', x.go, 'present', x.present, 'objected', x.objected, 'verdict', x.verdict, 'score', app.score(p.id),
           'vouches', (select count(*) from app.vouches v where v.event = e.id and v.person = p.id),
           'again', exists (select 1 from app.likes l where l.person = me and l.other = p.id), 'mutual', app.mutual(me, p.id),
           'vouched', exists (select 1 from app.vouches v where v.event = e.id and v.person = p.id and v.by_person = me))
@@ -607,7 +618,7 @@ begin
     insert into app.invites (code, created_by) values (app.new_code(), me); made := made + 1; open := open + 1;
   end loop;
   return jsonb_build_object('admin', boss, 'met', app.met(me), 'to_go', 2 - came % 2,
-    'friends', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name) order by p.name) from app.likes l join app.profiles p on p.id = l.other
+    'friends', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'avatar', p.avatar) order by p.name) from app.likes l join app.profiles p on p.id = l.other
       where l.person = me and p.banned_at is null and app.mutual(me, p.id)), '[]'),
     'codes', case when boss then '[]' else coalesce((select jsonb_agg(i.code order by i.created_at) from app.invites i where i.created_by = me and i.used_at is null), '[]') end);
 end $$;
@@ -781,7 +792,7 @@ revoke all on all tables in schema app from public, anon, authenticated;
 revoke execute on all functions in schema app from public, anon, authenticated;
 do $$ declare f text; begin
   for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public' and p.proname in ('me','join_app','update_me','delete_me','feed','event_detail','create_event','join_event',
+    where n.nspname = 'public' and p.proname in ('me','join_app','update_me','set_avatar','delete_me','feed','event_detail','create_event','join_event',
       'leave_event','cancel_event','answer','offer_cohost','answer_cohost','door','checkin','confirm_present','object','vouch','chat','say',
       'report','end_round','again','circle','wishes','wish','push_key','push_on','push_off','admin_overview','admin_invite','admin_close') loop
     execute 'revoke execute on function ' || f || ' from public, anon';

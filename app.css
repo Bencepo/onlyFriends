@@ -152,3 +152,11 @@ input:not([type=checkbox]):not([type=radio]),select{border-radius:99px;padding-i
 /* Ladebild: dasselbe Blau wie App-Symbol und Startbild, damit nichts umspringt */
 .boot{position:fixed;inset:0;z-index:9;min-height:0;padding:24px;background:#2b3bff;color:#fff}.boot h1{font-family:Bowlby,Impact,sans-serif;text-transform:none}
 ::placeholder{color:var(--soft);opacity:.85}
+/* Avatar-Baukasten */
+.fig{overflow:visible}a.ava.me{display:block}
+.av-me{display:grid;justify-items:center;gap:8px}.av-me .fig{width:168px;height:178px}.av-tabs{justify-content:center}.av-note{text-align:center}
+.av-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}@media(min-width:560px){.av-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.av-grid button{background:var(--card);border:3px solid transparent;border-radius:22px;padding:10px 4px 8px;font-weight:700;font-size:13px;line-height:1.2;display:grid;justify-items:center;align-content:start;gap:5px;hyphens:auto;overflow-wrap:anywhere}
+.av-grid .fig{width:min(66px,100%);height:auto}.av-grid button[aria-pressed=true]{border-color:var(--main);background:var(--main);color:var(--on-main)}
+.av-save{position:sticky;bottom:calc(65px + env(safe-area-inset-bottom));padding:10px 0;background:var(--bg)}
+.form>h1{text-align:center}.av-tabs{gap:6px;flex-wrap:nowrap}.av-tabs .wish{padding-inline:12px;font-size:14.5px}@media(max-width:374px){.av-tabs{flex-wrap:wrap}}
