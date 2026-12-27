@@ -33,6 +33,20 @@ const ask = (h, p, ok, no = t('back')) => new Promise(res => {
 const tone = c => 'c' + Object.keys(CATS).indexOf(c) % 3, badge = (c, k) => duo(CATS[c]?.[2] ?? '', k), icon = c => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${CATS[c]?.[2] ?? ''}</svg>`;
 // Selbst gebauter Avatar, sonst das Kostuem des Looks
 const face = (code, i, open) => code ? avatar(code, open) : typeof i === 'number' ? fig(i, open) : figOf(i);
+// Extras: me.goals sind die verdienbaren (Stelle im Code ab 1 gezaehlt), der Rest gehoert zum Unterstuetzer-Paket
+const L = o => o[lang === 'de' ? 0 : 1];
+const goal = (i, k) => me.goals?.find(g => g.part === `${i + 1}-${k}`);
+const mine = (i, k) => { if (i < 2 || k === '0' || lies(me.avatar || '')[i] === k) return true; const g = goal(i, k); return g ? g.have >= g.need : !!me.pack; };
+const goalText = g => t(`goal_${g.kind}${g.need === 1 ? '_1' : ''}`, { n: g.need }) + (g.have < g.need && g.have ? ` ${t('goal_have', { n: g.have })}` : '');
+const partName = g => { const [i, k] = g.part.split('-'); return L([, , , KOPF, GESICHT, TATTOO][i][k].n); };
+// Neu verdiente Extras einmal feiern
+function feiern(zeigen = true) {
+  if (!me?.goals) return; const key = 'fs-verdient-' + me.id, now = me.goals.filter(g => g.have >= g.need); let old = [];
+  try { old = JSON.parse(localStorage.getItem(key)) || []; localStorage.setItem(key, JSON.stringify(now.map(g => g.part))); } catch { return; }
+  const neu = now.filter(g => !old.includes(g.part)); if (!neu.length || !zeigen || dlg.open) return;
+  const v = lies(me.avatar || zufall(() => false)); for (const g of neu) { const [i, k] = g.part.split('-'); v[i - 1] = k; }
+  dlg.innerHTML = `<div class="stack" style="text-align:center;justify-items:center"><h2>${t('won_h')}</h2>${avatar(v.join('-'), false, 'fig won')}<p><b>${esc(neu.map(partName).join(', '))}</b><br>${esc(t(neu.length > 1 ? 'won_n' : 'won_1'))}</p><button class="btn wide" data-do="wonPut" data-v="${v.join('-')}">${t('won_put')}</button><button class="btn alt wide" data-do="shut">${t('push_later')}</button></div>`; dlg.showModal();
+}
 function crew(e, people) {
   return `<div class="crew ${people && e.max > 10 ? 'many' : ''}" role="img" aria-label="${esc(t('seats', e))}">${Array.from({ length: e.max }, (_, i) => { const p = people?.[i];
     return i >= e.n ? `<i class="${i < e.min ? 'min' : ''}"></i>` : p ? `<span class="${p.present ? 'here' : ''}">${face(p.avatar, i, !p.known)}</span>` : face(e.faces?.[i], i, i >= (e.known ?? 0)); }).join('')}</div>`;
@@ -161,8 +175,9 @@ const views = {
     ${e.purged || over ? '' : `<form class="send" data-form="say"><div class="row"><input id="say" name="body" class="grow" maxlength="500" required autocomplete="off" aria-label="${t('write')}" placeholder="${t('write')}"><button class="btn">${t('send')}</button></div>${lead ? `<label class="check"><input type="checkbox" id="rel" name="relevant">${t('relevant')}</label>` : ''}</form>`}`;
   },
   async profile() {
-    const c = await api.rpc('circle');
-    return `<div style="max-width:640px;margin:auto" class="form"><div class="row" style="gap:16px"><a class="ava me" href="#avatar" aria-label="${t('av_edit')}">${face(me.avatar, me.id)}</a><div><h1>${esc(me.name)}</h1><p class="soft">${esc(score(me.score))}${me.score.hosted ? `<br>${esc(t('hosted', { n: me.score.hosted }))}` : ''}</p><a class="link" href="#avatar">${t('av_edit')}</a></div></div>
+    const [c, m] = await Promise.all([api.rpc('circle'), api.rpc('me')]); me = m;
+    const next = me.goals?.filter(g => g.have < g.need).sort((a, b) => (a.need - a.have) - (b.need - b.have))[0], zeig = lies(me.avatar); if (next) { const [i, k] = next.part.split('-'); zeig[i - 1] = k; }
+    return `<div style="max-width:640px;margin:auto" class="form"><div class="row" style="gap:16px"><a class="ava me" href="#avatar" aria-label="${t('av_edit')}">${face(me.avatar, me.id)}</a><div><h1>${esc(me.name)}</h1><p class="soft">${esc(score(me.score))}${me.score.hosted ? `<br>${esc(t('hosted', { n: me.score.hosted }))}` : ''}</p><a class="link" href="#avatar">${t('av_edit')}</a></div></div>${next ? `<a class="box goal" href="#avatar">${avatar(zeig.join('-'))}<span><b>${esc(t('goal_next', { name: partName(next) }))}</b><br>${esc(goalText(next))}</span></a>` : ''}
     ${me.admin ? `<a class="btn butter" href="#admin" style="text-decoration:none">${ic.shield}${t('admin')}</a>` : ''}
     <form data-form="profile"><label class="f">${t('district')}<select id="p-d" name="district">${opts(DISTRICTS, me.district)}</select></label><fieldset><legend>${t('interests')}</legend>${catChips('checkbox', 'interests', me.interests)}</fieldset><button class="btn">${t('save')}</button></form>
     <div class="box"><h2>${t('friends_h')}</h2>${c.met ? `<p><b>${esc(t(c.met === 1 ? 'met_1' : 'met', { n: c.met }))}</b></p>` : ''}${c.friends.map(p => `<div class="person"><span class="ava">${face(p.avatar, p.id)}</span><div class="nm"><b>${esc(p.name)}</b></div><button class="link" data-do="unfriend" data-p="${esc(p.id)}">${t('remove')}</button></div>`).join('') || `<p>${t('friends_none')}</p>`}</div>
@@ -171,15 +186,18 @@ const views = {
     <div class="row">${api.demo ? '' : `<button class="link" data-do="logout">${t('logout')}</button>`}<button class="link" data-do="del">${t('del')}</button></div></div>`;
   },
   async avatar() {
-    av ??= { v: lies(me.avatar || zufall().split('-').slice(0, 2).join('-')), tab: 0, own: !!me.avatar };
-    const L = o => o[lang === 'de' ? 0 : 1], sets = [FIGUREN, FARBEN, KOPF, GESICHT, TATTOO], i = av.tab, O = sets[i], extra = i > 1;
-    const keys = [...(extra ? ['0'] : []), ...Object.keys(O)], mit = k => av.v.map((x, j) => j === i ? k : i === 0 && j === 1 && !av.own ? FIGUREN[k].f : x).join('-');
+    av ??= { v: lies(me.avatar || zufall(() => false)), tab: 0, own: !!me.avatar };
+    const sets = [FIGUREN, FARBEN, KOPF, GESICHT, TATTOO], i = av.tab, O = sets[i], extra = i > 1;
+    const mit = k => av.v.map((x, j) => j === i ? k : i === 0 && j === 1 && !av.own ? FIGUREN[k].f : x).join('-');
     const name = k => k === '0' ? t('av_none') : i === 1 ? t('av_color', { n: +k + 1 }) : L(O[k].n);
+    const tile = k => { const g = goal(i, k), zu = !mine(i, k); return `<button data-do="avPick" data-v="${k}" aria-pressed="${String(av.v[i]) === k}" class="${zu ? 'zu' : ''}" ${i === 1 ? `aria-label="${esc(name(k))}"` : ''}>${avatar(mit(k))}${i === 1 ? '' : `<span>${esc(name(k))}</span>`}${g ? `<small>${zu ? `${g.have}/${g.need}` : t('av_earned')}</small>` : zu ? `<small>${t('av_pack')}</small>` : ''}</button>`; };
+    const all = Object.keys(O), earn = all.filter(k => goal(i, k)), rest = all.filter(k => !goal(i, k));
+    const zu = av.v.map((k, j) => [j, k]).filter(([j, k]) => !mine(j, k));
     return `${backTo('profile')}<div class="form" style="max-width:560px;margin:auto"><h1>${t('av_h')}</h1><div class="av-me">${avatar(av.v.join('-'))}<button class="btn alt small" data-do="avRandom">${t('av_random')}</button></div>
     <div class="chips av-tabs" role="group" aria-label="${t('av_h')}">${['av_t0', 'av_t1', 'av_t2', 'av_t3', 'av_t4'].map((k, j) => `<button class="wish ${j === i ? 'on' : ''}" aria-pressed="${j === i}" data-do="avTab" data-n="${j}">${t(k)}</button>`).join('')}</div>
-    ${extra ? `<p class="soft av-note"><span class="pill y">${t('av_extra')}</span> ${t('av_extra_p')}</p>` : ''}
-    <div class="av-grid">${keys.map(k => `<button data-do="avPick" data-v="${k}" aria-pressed="${String(av.v[i]) === k}" ${i === 1 ? `aria-label="${esc(name(k))}"` : ''}>${avatar(mit(k))}${i === 1 ? '' : `<span>${esc(name(k))}</span>`}</button>`).join('')}</div>
-    <div class="av-save"><button class="btn wide" data-do="avSave">${t('save')}</button></div></div>`;
+    ${extra ? `${earn.length ? `<h2>${t('av_earn_h')}</h2><div class="av-grid">${earn.map(tile).join('')}</div><ul class="av-goals">${earn.map(k => `<li><b>${esc(name(k))}:</b> ${esc(goalText(goal(i, k)))}</li>`).join('')}</ul>` : ''}
+    <h2>${t('av_pack_h')}</h2><p class="soft">${t(me.supporter ? 'av_pack_mine' : me.pack ? 'av_pack_test' : 'av_pack_p')}</p><div class="av-grid">${['0', ...rest].map(tile).join('')}</div>` : `<div class="av-grid">${all.map(tile).join('')}</div>`}
+    <div class="av-save">${zu.length ? `<p class="av-note"><b>${esc(zu.map(([j, k]) => goal(j, k) ? t('av_still', { name: L(sets[j][k].n), goal: goalText(goal(j, k)) }) : t('av_need', { name: L(sets[j][k].n) })).join(' '))}</b></p>` : ''}<button class="btn wide" data-do="avSave" ${zu.length ? 'disabled' : ''}>${t('save')}</button></div></div>`;
   },
   async admin() {
     const a = await api.rpc('admin_overview');
@@ -269,7 +287,8 @@ const copy = async s => { try { await navigator.clipboard.writeText(s); toast(t(
 const shuffle = l => { for (let i = l.length; i > 1;) { const j = Math.random() * i-- | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; };
 const acts = {
   shut() { dlg.close(); return true; },
-  avTab(d) { av.tab = +d.n; }, avRandom() { av.v = lies(zufall()); av.own = true; },
+  avTab(d) { av.tab = +d.n; }, avRandom() { av.v = lies(zufall(mine)); av.own = true; },
+  wonPut(d) { av = { v: lies(d.v), tab: 0, own: true }; dlg.close(); location.hash = 'avatar'; },
   avPick(d) { if (av.tab === 0 && !av.own) av.v[1] = FIGUREN[d.v].f; if (av.tab === 1) av.own = true; av.v[av.tab] = av.tab === 1 ? +d.v : d.v; },
   async avSave() { me = await api.rpc('set_avatar', { avatar: av.v.join('-') }); av = null; toast(t('saved')); location.hash = 'profile'; },
   mode() { authMode = authMode === 'signup' ? 'login' : 'signup'; },
@@ -319,7 +338,7 @@ addEventListener('change', ev => { const x = ev.target;
   if (x.name === 'lang') { setLang(x.value); render(); sync(); } if (x.name === 'look') { setLook(x.value); render(); }
   if (x.id === 'f-d') { filter.d = x.value; render(); } if (x.id === 'f-c') { filter.c = x.value; render(); }
   if (x.id === 'd-who') run(async () => { api.become(x.value); av = null; me = await api.rpc('me'); if (view.name === 'chat') { location.hash = 'e-' + view.id; } });
-  if (x.id === 'd-time' && x.value) { api.skipTo(+x.value); run(async () => { me = await api.rpc('me'); }); }
+  if (x.id === 'd-time' && x.value) { api.skipTo(+x.value); run(async () => { me = await api.rpc('me'); }).then(feiern); }
   if (x.id === 'n-min' && +x.value > +$('#n-max').value) $('#n-max').value = x.value; });
 addEventListener('input', ev => { if (ev.target.id === 'n-s') $('#spont').hidden = !(new Date(ev.target.value) - api.now() < 864e5); });
 const sync = () => { if (api && !api.demo && me && !me.banned) pushSync(api, lang).catch(console.error); };
@@ -327,13 +346,13 @@ async function pending() {
   const i = location.hash.match(/^#i-([\w-]{4,20})$/); if (i) { if (!me) { invite = i[1]; try { sessionStorage.setItem('of-inv', invite); } catch {} } history.replaceState(null, '', '#feed'); }
   const m = location.hash.match(/^#k-([0-9a-f-]{36})-(\d{6})$/); if (!m || !me || me.banned) return; try { await checkin(m[1], m[2]); } catch (e) { fail(e); } history.replaceState(null, '', '#e-' + m[1]); }
 addEventListener('hashchange', async () => { if (dlg.open) dlg.close(); await pending(); render(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && api && !api.demo) render(false); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && api && !api.demo) { render(false); if (me && !me.banned) api.rpc('me').then(m => { me = m; feiern(); }).catch(() => {}); } });
 
 try {
   const slow = setTimeout(() => { if ($('#boot')) $('#boot').textContent = t('d_load'); }, 600);
   ({ api } = await import('./api.js')); clearTimeout(slow);
   if (api.loggedIn()) me = await api.rpc('me').catch(e => { if (e.code !== 'no_login') throw e; return null; });
   try { invite = sessionStorage.getItem('of-inv') || ''; } catch {}
-  await pending(); await render(); sync();
+  await pending(); await render(); sync(); feiern(!api.demo);
   onOpen(u => { if (location.hash === u) render(); else location.hash = u; });
 } catch (e) { console.error(e); if ($('#boot')) $('#boot').textContent = t(e.code === 'offline' ? 'e_offline' : 'e_'); }

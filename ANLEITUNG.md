@@ -47,3 +47,11 @@ Kontaktadresse und Webadresse stehen in `js/config.js`, dazu die Adresse in `ind
 ## Regeln ändern
 
 Alle Regeln stehen in `schema.txt`. Die Demo nutzt dieselbe Datei. Für den Server muss die geänderte Funktion zusätzlich im SQL Editor ausgeführt werden.
+
+## Avatar-Extras: verdienen und Unterstützer-Paket
+
+- Verdienbare Extras und ihre Hürden stehen in der Tabelle `app.goals`. Alles andere unter Kopf, Gesicht und Tattoo gehört zum Paket.
+- In der Testphase ist das Paket für alle frei. Beenden im SQL-Editor von Supabase: `update app.settings set test_phase = false;`
+- Wer ein Extra schon trägt, behält es, bis er es ablegt.
+- Das Paket hängt am Feld `supporter` in `app.profiles`. Nach dem Apple-Konto setzt es der geprüfte In-App-Kauf, dazu gehört „Käufe wiederherstellen“.
+- In der App nicht versprechen, dass Geld an den Verein geht. Apple erlaubt das Sammeln für gute Zwecke in der App nur anerkannten gemeinnützigen Organisationen (Richtlinien 3.2.1 und 3.2.2).

@@ -16,8 +16,15 @@ create table app.profiles (
   banned_at timestamptz,
   ban_reason text,
   avatar text check (avatar ~ '^[a-z]{1,12}-[0-9](-[a-z0]{1,12}){3}$'),   -- Baukasten in js/avatar.js, null = Kostuem des Looks
+  supporter boolean not null default false,   -- hat das Unterstuetzer-Paket
   created_at timestamptz not null default now()
 );
+-- Extras fuer Avatare: diese verdient man sich, alle anderen gehoeren zum Unterstuetzer-Paket (in der Testphase fuer alle frei)
+-- part = Stelle im Avatar-Code (3 Kopf, 4 Gesicht, 5 Tattoo) und Name; kind: came = besuchte Treffen, met = ehemalige Fremde, hosted = als Host
+create table app.goals (part text primary key, kind text not null check (kind in ('came','met','hosted')), need int not null);
+insert into app.goals values ('3-propeller','came',1), ('5-kaese','met',3), ('3-krone','came',5), ('3-zylinder','hosted',3), ('5-logo','met',10), ('5-stern','came',10);
+create table app.settings (one boolean primary key default true check (one), test_phase boolean not null default true);
+insert into app.settings default values;
 create table app.invites (
   code text primary key,
   admin boolean not null default false,
@@ -246,7 +253,7 @@ begin
   select * into p from app.profiles where id = auth.uid();
   if p.id is null then return null; end if;
   return jsonb_build_object('id', p.id, 'name', p.name, 'interests', p.interests, 'district', p.district,
-    'admin', p.admin, 'avatar', p.avatar, 'banned', p.banned_at is not null, 'ban_reason', p.ban_reason, 'score', app.score(p.id), 'now', app.now());
+    'admin', p.admin, 'avatar', p.avatar, 'goals', app.goals_of(p.id), 'pack', app.has_pack(p.id), 'supporter', p.supporter, 'banned', p.banned_at is not null, 'ban_reason', p.ban_reason, 'score', app.score(p.id), 'now', app.now());
 end $$;
 
 create or replace function public.join_app(code text, name text, interests text[], district text, adult boolean)
@@ -272,10 +279,28 @@ begin
   return public.me();
 end $$;
 
+create or replace function app.goals_of(who uuid) returns jsonb language sql stable as $$
+  select jsonb_agg(jsonb_build_object('part', g.part, 'kind', g.kind, 'need', g.need,
+    'have', least(g.need, case when g.kind = 'met' then x.met else (x.score->>g.kind)::int end)) order by g.need, g.part)
+  from app.goals g, (select app.score(who) score, app.met(who) met) x $$;
+create or replace function app.has_pack(who uuid) returns boolean language sql stable as $$
+  select (select test_phase from app.settings) or exists (select 1 from app.profiles where id = who and supporter) $$;
+
 create or replace function public.set_avatar(avatar text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
+declare me uuid := app.uid(); old text; x text; goal jsonb; goals jsonb := app.goals_of(me);
 begin
-  update app.profiles p set avatar = set_avatar.avatar where p.id = app.uid();
+  select p.avatar into old from app.profiles p where p.id = me;
+  for i in 3..5 loop
+    x := split_part(set_avatar.avatar, '-', i);
+    -- Nichts gewaehlt oder schon getragen: immer erlaubt
+    continue when x in ('0', '') or x = split_part(coalesce(old, ''), '-', i);
+    select g into goal from jsonb_array_elements(goals) g where g->>'part' = i || '-' || x;
+    if goal is not null then
+      if (goal->>'have')::int < (goal->>'need')::int then perform app.fail('locked'); end if;
+    elsif not app.has_pack(me) then perform app.fail('locked'); end if;
+  end loop;
+  update app.profiles p set avatar = set_avatar.avatar where p.id = me;
   return public.me();
 end $$;
 
