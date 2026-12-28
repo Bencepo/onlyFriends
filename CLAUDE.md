@@ -18,7 +18,7 @@ App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die
 ## Technik
 - Web-App ohne Build: `index.html`, `app.css`, `js/`. GitHub Pages veröffentlicht `main` unter https://bencepo.github.io/onlyFriends/. Jeder Push ist also live.
 - Datenbank: Supabase, Projekt siehe `js/config.js`. Tabellen im gesperrten Schema `app`, die App ruft nur Funktionen in `public` auf. `schema.txt` ist die Quelle, `supabase-setup.sql` muss inhaltsgleich mitgezogen werden.
-- Ein Cron-Job ruft alle 10 Minuten `app.settle()` und `app.remind()` auf. Benachrichtigungen verschickt die Edge Function `push`.
+- Ein Cron-Job ruft alle 10 Minuten `app.settle()` und `app.remind()` auf. Benachrichtigungen verschickt die Edge Function `push`, Kalenderdatei und Kalender-Abo liefert `cal` (geheimer Schlüssel je Person, `verify_jwt` aus, weil Kalender-Apps sich nicht anmelden können).
 - `?demo` startet eine Demo mit derselben Datenbanklogik im Browser und erfundenen Personen.
 - iOS: Capacitor 8 im Ordner `ios/`, GitHub Actions baut und startet die App im Simulator. Die App-ID lässt sich nach dem ersten Upload zu Apple nicht mehr ändern.
 
@@ -56,6 +56,6 @@ Acht Freunde sind seit dem 27.12. eingeladen. Bisher ist nur Bens Profil fertig.
 ## Nächste Schritte
 1. **Maildienst vor dem öffentlichen Start:** „Passwort vergessen“ schickt einen Code über Bens Gmail-Konto (SMTP in Supabase, höchstens 30 Mails pro Stunde, Spam-Gefahr). Später auf einen Maildienst mit eigener Domain wechseln.
 2. Nutzungsbedingungen und Datenschutz als Entwurf, danach native Benachrichtigungen (brauchen das Apple-Konto).
-3. Kalenderdatei auf einem echten iPhone prüfen (`js/links.js`).
+3. Kalender auf einem echten iPhone prüfen: „Dieses Treffen eintragen“ und das Abo (`js/links.js`, `supabase/functions/cal`).
 
 Offen bei Ben: Apple-Entwicklerkonto, Domains formerstrangers.de und .app, Markenprüfung wegen der deutschen Marke „Friends of Strangers“.

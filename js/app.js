@@ -2,10 +2,10 @@ import { t, has, lang, setLang, CATS, TRAITS, DISTRICTS, QUIZ, cat, trait } from
 import { LOOKS, look, setLook, fig, figOf, head, scene, duo, apart } from './look.js';
 import { FIGUREN, FARBEN, KOPF, GESICHT, HALS, PFOTE, HINTEN, lies, avatar, zufall } from './avatar.js';
 import { pushState, pushOn, pushOff, pushSync, onOpen } from './push.js';
-import { CONTACT, BASE, NATIVE, MAIL } from './config.js';
+import { CONTACT, BASE, NATIVE, MAIL, SUPABASE_URL } from './config.js';
 import { merker, stand, appMerken } from './offline.js';
 import { picker, tap } from './when.js';
-import { mapUrl, googleCal, ics } from './links.js';
+import { mapUrl, googleCal, ics, calUrl, istApple } from './links.js';
 const $ = s => document.querySelector(s), main = $('#main');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const I = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -350,8 +350,13 @@ const acts = {
   async join() { if (!me.rules) { after = 'e-' + view.id; location.hash = 'rules'; return true; } const e = view.e, free = !e.spontaneous && ms(e.starts) - api.now() > 864e5; if (!await ask(t('join_h'), free ? t('join_free', { t: when(ms(e.starts) - 864e5) }) : t('join_hard'), t('join'))) return true; await api.rpc('join_event', { event: e.id }); toast(t('joined')); },
   async wait(d) { if (d.v) { if (!me.rules) { after = 'e-' + view.id; location.hash = 'rules'; return true; } if (!await ask(t('wait_h'), t('wait_ask'), t('wait_btn'))) return true; } await api.rpc('wait', { event: view.id, yes: !!d.v }); },
   moveOk: () => api.rpc('move_ok', { event: view.id }),
-  cal() { const e = view.e, c = { id: e.id, title: cat(e.category), starts: e.starts, ends: e.ends, where: `${e.place}, ${DISTRICTS[e.district]}, Hannover`, url: BASE + '#e-' + e.id };
-    open(`<h2>${t('cal')}</h2><a class="btn wide" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(googleCal(c))}">Google Kalender</a><button class="btn alt wide" id="ics">${t('cal_file')}</button><button class="link" data-do="shut">${t('back')}</button>`); $('#ics').onclick = () => ics(c).catch(fail); return true; },
+  async cal() {
+    const e = view.e, c = { id: e.id, title: cat(e.category), starts: e.starts, ends: e.ends, where: `${e.place}, ${DISTRICTS[e.district]}, Hannover`, url: BASE + '#e-' + e.id };
+    const k = api.demo ? '' : await api.rpc('cal_key'), eins = k && calUrl(SUPABASE_URL, k, lang, e.id), abo = k && calUrl(SUPABASE_URL, k, lang);
+    const a = (href, text, alt, neu = true) => `<a class="btn ${alt ? 'alt ' : ''}wide" style="text-decoration:none" ${neu ? 'target="_blank" rel="noopener"' : ''} href="${esc(href)}">${text}</a>`;
+    open(`<h2>${t('cal')}</h2>${istApple ? `${eins ? a(eins, t('cal_one')) : `<button class="btn wide" id="ics">${t('cal_one')}</button>`}${abo ? a(abo.replace(/^https/, 'webcal'), t('cal_all'), true, false) : ''}${a(googleCal(c), 'Google Kalender', true)}<p class="soft">${t(abo ? 'cal_note' : 'cal_note_1')}</p>`
+      : `${a(googleCal(c), 'Google Kalender')}${eins ? a(eins, t('cal_file'), true) : `<button class="btn alt wide" id="ics">${t('cal_file')}</button>`}${abo ? `<button class="btn alt wide" data-do="copy" data-v="${esc(abo)}">${t('cal_link')}</button><p class="soft">${t('cal_link_p')}</p>` : ''}`}<button class="link" data-do="shut">${t('close')}</button>`);
+    if ($('#ics')) $('#ics').onclick = () => ics(c).catch(fail); return true; },
   fb() { open(`<form data-form="fb"><h2>${t('fb_h')}</h2><p>${t('fb_p')}</p><textarea name="body" required minlength="3" maxlength="1000" aria-label="${t('fb_h')}" placeholder="${esc(t('fb_ph'))}"></textarea><button class="btn wide">${t('send')}</button><button type="button" class="link" data-do="shut">${t('back')}</button></form>`); return true; },
   fbDone: d => api.rpc('admin_feedback_done', { id: +d.n }),
   async block(d) { if (!await ask(t('block_h', { name: d.n }), t('block_p'), t('block'))) return true; await api.rpc('block', { person: d.p, yes: true }); toast(t('block_ok')); },

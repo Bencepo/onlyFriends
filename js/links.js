@@ -2,7 +2,12 @@
 const apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
 export const mapUrl = (place, district) => { const q = encodeURIComponent(`${place}, ${district}, Hannover`); return apple ? 'https://maps.apple.com/?q=' + q : 'https://www.google.com/maps/search/?api=1&query=' + q; };
 const stamp = d => new Date(d).toISOString().replace(/[-:]|\.\d+/g, '');
-export const googleCal = c => 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: `Former Strangers: ${c.title}`, dates: `${stamp(c.starts)}/${stamp(c.ends)}`, location: c.where, details: c.url });
+// iPhone: Links nach aussen oeffnen sich aus der installierten App in einem eigenen Fenster ohne Anmeldung, x-safari- schickt sie in Safari (ab iOS 17)
+const ios = /iPhone|iPad/.test(navigator.userAgent), safari = ios && navigator.standalone && +(navigator.userAgent.match(/OS (\d+)_/)?.[1] ?? 0) >= 17 ? 'x-safari-' : '';
+export const istApple = apple;
+// Kalenderdatei vom Server (Edge Function cal); ohne e = Abo aller eigenen Treffen
+export const calUrl = (server, k, l, e) => `${server.replace(/\/$/, '')}/functions/v1/cal?${new URLSearchParams({ k, l, ...(e && { e }) })}`;
+export const googleCal = c => safari + 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: `Former Strangers: ${c.title}`, dates: `${stamp(c.starts)}/${stamp(c.ends)}`, location: c.where, details: c.url });
 // Zeilen im Kalenderformat duerfen hoechstens 75 Bytes lang sein, laengere werden mit Leerzeichen fortgesetzt
 const fold = l => { const o = []; let x = ''; for (const c of l) { if (new TextEncoder().encode(x + c).length > 73) { o.push(x); x = ' '; } x += c; } return [...o, x].join('\r\n'); };
 const clean = s => s.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');

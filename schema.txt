@@ -835,6 +835,24 @@ begin
   update app.feedback f set open = false where f.id = admin_feedback_done.id;
 end $$;
 
+-- Kalender: geheimer Schluessel je Person, damit die Kalender-App die eigenen Treffen ohne Anmeldung abholen kann
+create table app.cal_keys (person uuid primary key references app.profiles(id) on delete cascade, key uuid not null unique default gen_random_uuid());
+alter table app.cal_keys enable row level security;
+revoke all on app.cal_keys from public, anon, authenticated;
+create or replace function public.cal_key() returns text language plpgsql security definer set search_path = '' as $$
+declare me uuid := app.uid();
+begin
+  insert into app.cal_keys (person) values (me) on conflict do nothing;
+  return (select c.key::text from app.cal_keys c where c.person = me);
+end $$;
+-- Nur fuer die Edge Function cal. null = Schluessel unbekannt; ev null = alle kommenden Treffen
+create or replace function app.cal_events(k uuid, ev uuid) returns jsonb language sql stable as $$
+  select coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'category', e.category, 'district', e.district, 'place', e.place,
+      'starts', e.starts_at, 'ends', e.ends_at, 'open', e.status = 'open') order by e.starts_at)
+    from app.members m join app.events e on e.id = m.event
+    where m.person = p.id and m.left_at is null and e.status in ('open','on') and e.ends_at > app.now() - interval '1 day' and (ev is null or e.id = ev)), '[]')
+  from app.cal_keys c join app.profiles p on p.id = c.person and p.banned_at is null where c.key = k $$;
+
 -- Einziger Aufruf ohne Konto: Wer einen offenen Einladungscode hat, sieht was ansteht, ohne Namen und Adressen.
 create or replace function public.preview(code text) returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
@@ -982,7 +1000,7 @@ revoke all on all tables in schema app from public, anon, authenticated;
 revoke execute on all functions in schema app from public, anon, authenticated;
 do $$ declare f text; begin
   for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public' and p.proname in ('me','join_app','update_me','set_avatar','accept_rules','wait','edit_event','move_ok','block','feedback','admin_feedback_done','delete_me','feed','event_detail','create_event','join_event',
+    where n.nspname = 'public' and p.proname in ('me','join_app','update_me','set_avatar','accept_rules','cal_key','wait','edit_event','move_ok','block','feedback','admin_feedback_done','delete_me','feed','event_detail','create_event','join_event',
       'leave_event','cancel_event','answer','offer_cohost','answer_cohost','door','checkin','confirm_present','object','vouch','chat','say',
       'report','end_round','again','circle','wishes','wish','push_key','push_on','push_off','admin_overview','admin_invite','admin_close') loop
     execute 'revoke execute on function ' || f || ' from public, anon';
