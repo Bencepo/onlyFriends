@@ -18,7 +18,7 @@ try:
   g.click('#tabs >> text=Profil');g.wait_for_selector('text=Auf diesem Gerät eingeschaltet');g.locator('text=Auf diesem Gerät').scroll_into_view_if_needed();g.screenshot(path='/tmp/fs/p2.png')
   g.reload();g.wait_for_selector('#tabs a');g.wait_for_timeout(500);print('reload',dbg())
   g.evaluate("navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{go:'#new'}}))");g.wait_for_selector('.list6');print('open ok')
-  g.click('#tabs >> text=Profil');g.click('text=Abmelden');g.wait_for_selector('#em');print('logout',dbg())
+  g.click('#tabs >> text=Profil');g.click('[data-do=logout]');g.wait_for_selector('#em');print('logout',dbg())
   st=c.storage_state()
   c2,h=ctx(user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1');c2.add_init_script("delete window.PushManager")
   h.goto('http://localhost:8200/');h.click('text=Schon dabei');h.fill('#em','a@x.de');h.fill('#pw','geheim123');h.click('form .btn');h.wait_for_selector('text=Zum Home-Bildschirm');h.screenshot(path='/tmp/fs/p3.png');h.click('text=Später');h.wait_for_selector('.box.hot',state='detached');print('err',e)
