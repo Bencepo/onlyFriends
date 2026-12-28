@@ -56,6 +56,6 @@ Acht Freunde sind seit dem 27.12. eingeladen. Bisher ist nur Bens Profil fertig.
 ## Nächste Schritte
 1. **Maildienst vor dem öffentlichen Start:** „Passwort vergessen“ schickt einen Code über Bens Gmail-Konto (SMTP in Supabase, höchstens 30 Mails pro Stunde, Spam-Gefahr). Später auf einen Maildienst mit eigener Domain wechseln.
 2. Nutzungsbedingungen und Datenschutz als Entwurf, danach native Benachrichtigungen (brauchen das Apple-Konto).
-3. Kalender auf einem echten iPhone prüfen: „Dieses Treffen eintragen“ und das Abo (`js/links.js`, `supabase/functions/cal`).
+3. Kalender auf einem echten iPhone prüfen: „Dieses Treffen eintragen“, das Abo und Google (öffnet Chrome, ersatzweise Safari) (`js/links.js`, `supabase/functions/cal`).
 
 Offen bei Ben: Apple-Entwicklerkonto, Domains formerstrangers.de und .app, Markenprüfung wegen der deutschen Marke „Friends of Strangers“.
