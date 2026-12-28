@@ -53,9 +53,29 @@ Einladung per Code oder Link mit Vorschau, Regeln (eine Seite) mit Test vor der 
 ## Stand des Tests
 Acht Freunde sind seit dem 27.12. eingeladen. Bisher ist nur Bens Profil fertig. Seit dem Umbau liegen zwischen Link und erstem sichtbaren Treffen nur noch Konto und eine Profilseite.
 
+## Plan (mit Ben am 28.12.2026 abgestimmt)
+Der App fehlen kaum noch Funktionen, ihr fehlen Leute. Deshalb: weniger bauen, mehr echt testen.
+
+| Phase | Ziel | Was passiert |
+|---|---|---|
+| **1. Echter Test** (jetzt) | mindestens 5 Freunde dabei, ein Treffen komplett durchgespielt (Zusage, Check-in, „Gern wieder“) | Testtreffen absagen, ein echtes anlegen, Freunde erinnern (Text entwerfen, erst nach Bens Okay senden) |
+| **2. Echte Fremde** (Januar) | 15 bis 20 Leute, die sich nicht alle kennen | feste wöchentliche Runde, Einladungen über den M.A.U.S. e.V. |
+| **3. Absichern** | bereit für Unbekannte | Nutzungsbedingungen, Datenschutz, Impressum, Datensicherung, Maildienst mit eigener Domain, Markenprüfung |
+| **4. App Store** | offen für alle in Hannover | Apple-Konto, TestFlight, native Benachrichtigungen, Veröffentlichung |
+
+Phase 4 erst, wenn sich in Phase 2 Fremde tatsächlich wiedergetroffen haben.
+
 ## Nächste Schritte
-1. **Maildienst vor dem öffentlichen Start:** „Passwort vergessen“ schickt einen Code über Bens Gmail-Konto (SMTP in Supabase, höchstens 30 Mails pro Stunde, Spam-Gefahr). Später auf einen Maildienst mit eigener Domain wechseln.
-2. Nutzungsbedingungen und Datenschutz als Entwurf, danach native Benachrichtigungen (brauchen das Apple-Konto).
-3. Kalender auf einem echten iPhone prüfen: „Dieses Treffen eintragen“, das Abo und Google (öffnet Chrome, ersatzweise Safari) (`js/links.js`, `supabase/functions/cal`).
+Als Nächstes bauen, weil es schon beim ersten echten Treffen hilft (bei neuen Ansichten zuerst eine Skizze zeigen):
+1. **Treffen aus Vorlagen:** zum Beispiel „Kaffeerunde, Samstag 15 Uhr“ mit drei Taps.
+2. **Eisbrecher:** Nach dem Check-in zeigt die App der Runde eine lockere Frage.
+3. **„Bin unterwegs“ und „Komme später“:** ein Tipp statt einer Chatnachricht.
+
+Danach, je nach Rückmeldungen: nochmal dieselbe Runde, Termine aus Wünschen vorschlagen, Begleitung für Neue.
+Zurückgestellt: weitere Looks und Avatar-Extras, Unterstützer-Paket, Android.
+
+Offene Technik:
+- „Passwort vergessen“ schickt einen Code über Bens Gmail-Konto (SMTP in Supabase, höchstens 30 Mails pro Stunde, Spam-Gefahr). Vor Phase 4 auf einen Maildienst mit eigener Domain wechseln.
+- Kalender-Abo auf einem echten iPhone prüfen (`js/links.js`, `supabase/functions/cal`).
 
 Offen bei Ben: Apple-Entwicklerkonto, Domains formerstrangers.de und .app, Markenprüfung wegen der deutschen Marke „Friends of Strangers“.
