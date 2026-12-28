@@ -10,7 +10,7 @@ try:
   g.goto('http://localhost:8124/?demo');g.wait_for_selector('.ev',timeout=60000)
   g.click('#tabs >> text=Profil');g.wait_for_selector('.goal');snap(False);g.click('text=Avatar ändern');g.click('.av-tabs >> text=Kopf');snap()
   g.click('.av-grid >> text=Zylinder');g.wait_for_timeout(200);print(g.is_disabled('[data-do=avSave]'));snap(False)
-  g.click('.av-tabs >> text=Tattoo');snap()
+  g.click('.av-tabs >> text=Pfote');snap()
   g.select_option('#d-who',label=[x for x in g.locator('#d-who option').all_inner_texts() if 'Paul' in x][0]);g.wait_for_timeout(400);g.click('#tabs >> text=Profil');g.wait_for_selector('.goal');snap(False)
   # Feier: gespeicherten Stand leeren
   g.evaluate("Object.keys(localStorage).filter(k=>k.startsWith('fs-verdient')).forEach(k=>localStorage.removeItem(k))");o=g.locator('#d-who option').all_inner_texts();g.select_option('#d-who',label=[x for x in o if 'Mira' in x][0]);g.wait_for_timeout(400)

@@ -15,14 +15,14 @@ create table app.profiles (
   admin boolean not null default false,
   banned_at timestamptz,
   ban_reason text,
-  avatar text check (avatar ~ '^[a-z]{1,12}-[0-9](-[a-z0]{1,12}){3}$'),   -- Baukasten in js/avatar.js, null = Kostuem des Looks
+  avatar text check (avatar ~ '^[a-z]{1,12}-[0-9](-[a-z0]{1,12}){3}((-[a-z0]{1,12}){2})?$'),   -- Baukasten in js/avatar.js, null = Kostuem des Looks
   supporter boolean not null default false,   -- hat das Unterstuetzer-Paket
   created_at timestamptz not null default now()
 );
 -- Extras fuer Avatare: diese verdient man sich, alle anderen gehoeren zum Unterstuetzer-Paket (in der Testphase fuer alle frei)
--- part = Stelle im Avatar-Code (3 Kopf, 4 Gesicht, 5 Tattoo) und Name; kind: came = besuchte Treffen, met = ehemalige Fremde, hosted = als Host
+-- part = Stelle im Avatar-Code (3 Kopf, 4 Gesicht, 5 Hals, 6 Pfote, 7 dahinter) und Name; kind: came = besuchte Treffen, met = ehemalige Fremde, hosted = als Host
 create table app.goals (part text primary key, kind text not null check (kind in ('came','met','hosted')), need int not null);
-insert into app.goals values ('3-propeller','came',1), ('5-kaese','met',3), ('3-krone','came',5), ('3-zylinder','hosted',3), ('5-logo','met',10), ('5-stern','came',10);
+insert into app.goals values ('3-propeller','came',1), ('6-kaese','met',3), ('3-krone','came',5), ('3-zylinder','hosted',3), ('7-logo','met',10), ('5-medaille','came',10);
 create table app.settings (one boolean primary key default true check (one), test_phase boolean not null default true);
 insert into app.settings default values;
 create table app.invites (
@@ -335,7 +335,7 @@ language plpgsql security definer set search_path = '' as $$
 declare me uuid := app.uid(); old text; x text; goal jsonb; goals jsonb := app.goals_of(me);
 begin
   select p.avatar into old from app.profiles p where p.id = me;
-  for i in 3..5 loop
+  for i in 3..7 loop
     x := split_part(set_avatar.avatar, '-', i);
     -- Nichts gewaehlt oder schon getragen: immer erlaubt
     continue when x in ('0', '') or x = split_part(coalesce(old, ''), '-', i);

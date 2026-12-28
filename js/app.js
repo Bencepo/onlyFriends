@@ -1,6 +1,6 @@
 import { t, has, lang, setLang, CATS, TRAITS, DISTRICTS, QUIZ, cat, trait } from './i18n.js';
 import { LOOKS, look, setLook, fig, figOf, head, scene, duo, apart } from './look.js';
-import { FIGUREN, FARBEN, KOPF, GESICHT, TATTOO, lies, avatar, zufall } from './avatar.js';
+import { FIGUREN, FARBEN, KOPF, GESICHT, HALS, PFOTE, HINTEN, lies, avatar, zufall } from './avatar.js';
 import { pushState, pushOn, pushOff, pushSync, onOpen } from './push.js';
 import { CONTACT, BASE, NATIVE, MAIL } from './config.js';
 import { picker, tap } from './when.js';
@@ -41,7 +41,7 @@ const L = o => o[lang === 'de' ? 0 : 1];
 const goal = (i, k) => me.goals?.find(g => g.part === `${i + 1}-${k}`);
 const mine = (i, k) => { if (i < 2 || k === '0' || lies(me.avatar || '')[i] === k) return true; const g = goal(i, k); return g ? g.have >= g.need : !!me.pack; };
 const goalText = g => t(`goal_${g.kind}${g.need === 1 ? '_1' : ''}`, { n: g.need }) + (g.have < g.need && g.have ? ` ${t('goal_have', { n: g.have })}` : '');
-const partName = g => { const [i, k] = g.part.split('-'); return L([, , , KOPF, GESICHT, TATTOO][i][k].n); };
+const partName = g => { const [i, k] = g.part.split('-'); return L([, , , KOPF, GESICHT, HALS, PFOTE, HINTEN][i][k].n); };
 // Neu verdiente Extras einmal feiern
 function feiern(zeigen = true) {
   if (!me?.goals) return; const key = 'fs-verdient-' + me.id, now = me.goals.filter(g => g.have >= g.need); let old = [];
@@ -201,14 +201,14 @@ const views = {
   },
   async avatar() {
     av ??= { v: lies(me.avatar || zufall(() => false)), tab: 0, own: !!me.avatar };
-    const sets = [FIGUREN, FARBEN, KOPF, GESICHT, TATTOO], i = av.tab, O = sets[i], extra = i > 1;
+    const sets = [FIGUREN, FARBEN, KOPF, GESICHT, HALS, PFOTE, HINTEN], i = av.tab, O = sets[i], extra = i > 1;
     const mit = k => av.v.map((x, j) => j === i ? k : i === 0 && j === 1 && !av.own ? FIGUREN[k].f : x).join('-');
     const name = k => k === '0' ? t('av_none') : i === 1 ? t('av_color', { n: +k + 1 }) : L(O[k].n);
     const tile = k => { const g = goal(i, k), zu = !mine(i, k); return `<button data-do="avPick" data-v="${k}" aria-pressed="${String(av.v[i]) === k}" class="${zu ? 'zu' : ''}" ${i === 1 ? `aria-label="${esc(name(k))}"` : ''}>${avatar(mit(k))}${i === 1 ? '' : `<span>${esc(name(k))}</span>`}${g ? `<small>${zu ? `${g.have}/${g.need}` : t('av_earned')}</small>` : zu ? `<small>${t('av_pack')}</small>` : ''}</button>`; };
     const all = Object.keys(O), earn = all.filter(k => goal(i, k)), rest = all.filter(k => !goal(i, k));
     const zu = av.v.map((k, j) => [j, k]).filter(([j, k]) => !mine(j, k));
     return `${backTo('profile')}<div class="form" style="max-width:560px;margin:auto"><h1>${t('av_h')}</h1><div class="av-me">${avatar(av.v.join('-'))}<button class="btn alt small" data-do="avRandom">${t('av_random')}</button></div>
-    <div class="chips av-tabs" role="group" aria-label="${t('av_h')}">${['av_t0', 'av_t1', 'av_t2', 'av_t3', 'av_t4'].map((k, j) => `<button class="wish ${j === i ? 'on' : ''}" aria-pressed="${j === i}" data-do="avTab" data-n="${j}">${t(k)}</button>`).join('')}</div>
+    <div class="chips av-tabs" role="group" aria-label="${t('av_h')}">${['av_t0', 'av_t1', 'av_t2', 'av_t3', 'av_t4', 'av_t5', 'av_t6'].map((k, j) => `<button class="wish ${j === i ? 'on' : ''}" aria-pressed="${j === i}" data-do="avTab" data-n="${j}">${t(k)}</button>`).join('')}</div>
     ${extra ? `${earn.length ? `<h2>${t('av_earn_h')}</h2><div class="av-grid">${earn.map(tile).join('')}</div><ul class="av-goals">${earn.map(k => `<li><b>${esc(name(k))}:</b> ${esc(goalText(goal(i, k)))}</li>`).join('')}</ul>` : ''}
     <h2>${t('av_pack_h')}</h2><p class="soft">${t(me.supporter ? 'av_pack_mine' : me.pack ? 'av_pack_test' : 'av_pack_p')}</p><div class="av-grid">${['0', ...rest].map(tile).join('')}</div>` : `<div class="av-grid">${all.map(tile).join('')}</div>`}
     <div class="av-save">${zu.length ? `<p class="av-note"><b>${esc(zu.map(([j, k]) => goal(j, k) ? t('av_still', { name: L(sets[j][k].n), goal: goalText(goal(j, k)) }) : t('av_need', { name: L(sets[j][k].n) })).join(' '))}</b></p>` : ''}<button class="btn wide" data-do="avSave" ${zu.length ? 'disabled' : ''}>${t('save')}</button></div></div>`;

@@ -43,7 +43,7 @@ export async function start() {
   const sofie = await add('Sofie', ['games', 'learn', 'bar'], 'suedstadt', 'x');
   const paul = await add('Paul', ['walk', 'music'], 'mitte', '');
   await together([kim, mira, emre]);
-  for (const [p, avatar] of [[kim, 'fuchs-2-0-nerd-0'], [mira, 'katze-5-blume-0-0'], [emre, 'baer-6-0-bart-anker'], [sofie, 'spiegelei-1-0-0-0'], [paul, 'frosch-4-partyhut-0-0']]) await call(p, 'set_avatar', { avatar });
+  for (const [p, avatar] of [[kim, 'fuchs-2-0-nerd-fliege-kaffee-0'], [mira, 'katze-5-blume-0-perlen-0-0'], [emre, 'baer-6-0-bart-0-mikro-0'], [sofie, 'spiegelei-1-0-0-0'], [paul, 'frosch-4-partyhut-0-0-0-konfetti']]) await call(p, 'set_avatar', { avatar });
   const at = (day, h, m = 0) => { const d = new Date(); d.setDate(d.getDate() + day); d.setHours(h, m, 0, 0); return d; };
   const make = async (host, category, district, place, starts, minutes, min_n, max_n, traits, guests, welcome = '', more = {}) => {
     const id = await call(host, 'create_event', { category, traits, district, place, starts: starts.toISOString(), minutes, min_n, max_n, welcome, ...more });

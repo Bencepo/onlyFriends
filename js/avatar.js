@@ -1,4 +1,4 @@
-// Avatar-Baukasten: Logo-Kopf + Figur + Farbe + Extras. Code z. B. "frosch-4-krone-nerd-anker", 0 = nichts.
+// Avatar-Baukasten: Logo-Kopf + Figur + Farbe + Extras. Code z. B. "frosch-4-krone-nerd-schal-eis-0", 0 = nichts.
 // Unbekannte Teile werden ignoriert, deshalb ist jeder Code ungefaehrlich.
 const K = '#17131a', W = '#ffffff';
 export const FARBEN = ['#9fb4ff', '#ffd21f', '#ff6a4d', '#ffb3d1', '#8ee6b0', '#b79bff', '#ff9a3d', '#5fd8e8'];
@@ -44,25 +44,46 @@ export const GESICHT = {
   nase: { n: ['Clownsnase', 'Clown nose'], s: c(0, 14, 10, '#ff3b30', 'stroke-width="5"') + p('M-4 10Q-2 8 1 8', 'none', `stroke="${W}" stroke-width="3"`) },
   kaugummi: { n: ['Kaugummi', 'Bubble gum'], s: c(4, 28, 16, '#ff77b7', 'stroke-width="5"') + p('M-5 24Q-3 17 4 17', 'none', `stroke="${W}" stroke-width="4"`) },
 };
-export const TATTOO = {
-  anker: { n: ['Anker', 'Anchor'], s: p('M0-8V10M-5-3H5M-9 3Q-7 10 0 10Q7 10 9 3') + c(0, -11, 3, 'none') },
-  blitz: { n: ['Blitz', 'Lightning'], s: p('M3-13L-8 2H-1L-4 13L8-3H1Z', '#fff04a') },
-  stern: { n: ['Stern', 'Star'], s: p(stern(12), W) },
-  mama: { n: ['Mama-Herz', 'Mum heart'], s: p('M0 11C-17-1-11-15 0-6C11-15 17-1 0 11Z', '#ff3b5c') + p('M-13 0H13', 'none', `stroke="${K}" stroke-width="8"`) + p('M-12 0H12', 'none', `stroke="${W}" stroke-width="4"`) },
-  kaese: { n: ['Käse', 'Cheese'], s: p('M-12 3L10-9V9H-12Z', '#ffd21f') + c(-3, 4, 1.8, K, no) + c(5, 0, 2, K, no) },
-  logo: { n: ['Former Strangers', 'Former Strangers'], s: c(-4, 0, 8, '#9fb4ff') + c(4, 0, 8, '#ffd21f') },
+// Am Hals: unterer Rand des Kopfs, das Gesicht bleibt frei
+const band = (d, f) => p(d, 'none', 'stroke-width="13"') + p(d, 'none', `stroke="${f}" stroke-width="6"`);
+export const HALS = {
+  fliege: { n: ['Fliege', 'Bow tie'], s: p('M0 47L-22 35V59ZM0 47L22 35V59Z', '#ff6a4d') + c(0, 47, 6, '#ffd21f', 'stroke-width="4"') },
+  schal: { n: ['Schal', 'Scarf'], s: p('M17 44L34 40L37 65L21 68Z', '#5fd8e8') + p('M-42 25Q0 56 42 25L45 38Q0 71-45 38Z', '#5fd8e8') + p('M-25 40L-28 50M-6 46V57M13 45L16 55', 'none', `stroke="${W}" stroke-width="4"`) },
+  glocke: { n: ['Glöckchen', 'Bell'], s: band('M-38 30Q0 57 38 30', '#ff6a4d') + c(0, 52, 11, '#ffd21f') + p('M-6 52H6M0 52V58', 'none', 'stroke-width="3.5"') },
+  perlen: { n: ['Perlenkette', 'Pearls'], s: [[-39, 31], [-27, 40], [-14, 46], [14, 46], [27, 40], [39, 31]].map(([x, y]) => c(x, y, 6.5, W, 'stroke-width="4"')).join('') + c(0, 48, 8, '#ffb3d1', 'stroke-width="4"') },
+  blumen: { n: ['Blumenkette', 'Flower garland'], s: [[-38, 30, 3], [-21, 42, 1], [0, 47, 2], [21, 42, 7], [38, 30, 3]].map(([x, y, i]) => `<g transform="translate(${x} ${y})" stroke-width="3.5">${[0, 72, 144, 216, 288].map(a => `<circle cy="-6" r="5" fill="${FARBEN[i]}" transform="rotate(${a})"/>`).join('')}<circle r="4" fill="${W}" stroke="none"/></g>`).join('') },
+  medaille: { n: ['Medaille', 'Medal'], s: band('M-21 38L0 53L21 38', '#8ee6b0') + c(0, 54, 13, '#ffd21f') + `<path d="${stern(8)}" fill="${W}" stroke-width="2.5" transform="translate(0 54)"/>` },
 };
-export const TEILE = [FIGUREN, FARBEN, KOPF, GESICHT, TATTOO];
-export const lies = s => { const a = String(s || '').split('-'); return [Object.hasOwn(FIGUREN, a[0]) ? a[0] : 'maus', FARBEN[a[1]] ? +a[1] : 0, ...[KOPF, GESICHT, TATTOO].map((o, i) => Object.hasOwn(o, a[i + 2]) ? a[i + 2] : '0')]; };
+// In der Pfote: rechts unten, k = Farbe der Figur
+export const PFOTE = {
+  kaffee: { n: ['Kaffee', 'Coffee'], s: k => p('M57 27Q68 27 66 34Q64 40 57 39') + p('M34 22H58V38Q58 48 46 48Q34 48 34 38Z', W) + p('M41 14Q38 9 42 4M51 14Q48 9 52 4', 'none', 'stroke-width="3.5"') + c(33, 42, 9, k) },
+  eis: { n: ['Eis', 'Ice cream'], s: k => p('M38 26L48 54L58 26Z', '#e3aa6b') + c(48, 17, 13, '#ffb3d1') + p('M42 11Q46 7 50 9', 'none', `stroke="${W}" stroke-width="3.5"`) + c(39, 42, 9, k) },
+  mikro: { n: ['Mikro', 'Microphone'], s: k => p('M40 52L50 24', 'none', 'stroke-width="13"') + p('M40 52L50 24', 'none', 'stroke="#8d85a3" stroke-width="6"') + c(53, 14, 12, '#d9d5e3') + p('M45 10L60 18M49 4L63 11', 'none', 'stroke-width="2.5"') + c(43, 43, 9, k) },
+  pizza: { n: ['Pizza', 'Pizza'], s: k => p('M32 10Q48-2 64 10L46 50Z', '#ffd21f') + p('M32 10Q48-2 64 10', 'none', 'stroke-width="12"') + p('M32 10Q48-2 64 10', 'none', 'stroke="#c07a42" stroke-width="6"') + c(44, 21, 4, '#ff3b30', no) + c(52, 27, 4, '#ff3b30', no) + c(41, 42, 9, k) },
+  wuerfel: { n: ['Würfel', 'Dice'], s: k => `<g transform="translate(48 25) rotate(12)"><rect x="-13" y="-13" width="26" height="26" rx="6" fill="${W}"/>${[[-6, -6], [6, 6], [0, 0], [6, -6], [-6, 6]].map(([x, y]) => c(x, y, 2.4, K, no)).join('')}</g>` + c(37, 42, 9, k) },
+  kaese: { n: ['Käse', 'Cheese'], s: k => p('M30 28L62 10V40H30Z', '#ffd21f') + p('M30 28H62', 'none', 'stroke-width="4"') + c(54, 35, 2.6, K, no) + c(45, 34, 2, K, no) + c(55, 21, 2.4, K, no) + c(36, 44, 9, k) },
+};
+// Hinter dem Kopf
+export const HINTEN = {
+  sonne: { n: ['Strahlen', 'Sunburst'], s: Array.from({ length: 12 }, (_, i) => `<path d="M-9-48L0-70L9-48Z" fill="${i % 2 ? '#ffd21f' : '#ff9a3d'}" stroke-width="5" transform="rotate(${i * 30 + 15})"/>`).join('') },
+  konfetti: { n: ['Konfetti', 'Confetti'], s: [[-56, -50, 0], [-62, -14, 1], [-58, 24, 3], [56, -50, 4], [62, -12, 6], [58, 26, 7], [-20, -72, 5], [20, -72, 1], [-38, 50, 2], [38, 50, 0]].map(([x, y, i]) => `<rect x="-6" y="-4.5" width="12" height="9" rx="2.5" fill="${FARBEN[i]}" stroke-width="3" transform="translate(${x} ${y}) rotate(${x * 3 + y})"/>`).join('') },
+  heilig: { n: ['Heiligenschein', 'Halo'], s: '<ellipse cy="-66" rx="28" ry="9" fill="none" stroke-width="13"/><ellipse cy="-66" rx="28" ry="9" fill="none" stroke="#ffd21f" stroke-width="6"/>' },
+  umhang: { n: ['Umhang', 'Cape'], s: p('M-36 4L-60 52Q-46 45-33 53Q-16 45 0 53Q16 45 33 53Q46 45 60 52L36 4Z', '#ff3b5c') },
+  fluegel: { n: ['Flügel', 'Wings'], s: [-1, 1].map(x => `<path d="M30-14Q48-44 68-36Q72-28 64-20Q72-14 64-4Q68 4 57 10Q48 18 30 14Z" fill="${W}" stroke-width="5" transform="scale(${x} 1)"/>`).join('') },
+  logo: { n: ['Former Strangers', 'Former Strangers'], s: c(-30, 6, 40, '#9fb4ff', 'stroke-width="5"') + c(30, 6, 40, '#ffd21f', 'stroke-width="5"') },
+};
+export const TEILE = [FIGUREN, FARBEN, KOPF, GESICHT, HALS, PFOTE, HINTEN];
+export const lies = s => { const a = String(s || '').split('-'); return [Object.hasOwn(FIGUREN, a[0]) ? a[0] : 'maus', FARBEN[a[1]] ? +a[1] : 0, ...[KOPF, GESICHT, HALS, PFOTE, HINTEN].map((o, i) => Object.hasOwn(o, a[i + 2]) ? a[i + 2] : '0')]; };
 export function avatar(code, open = false, cls = 'fig') {
-  const [f, n, h, g, t] = lies(code), F = FIGUREN[f], k = FARBEN[n], [ex, ey] = F.auge ?? [17, -9], frosch = f === 'frosch';
+  const [f, n, h, g, hals, pfote, hinten] = lies(code), F = FIGUREN[f], k = FARBEN[n], [ex, ey] = F.auge ?? [17, -9], frosch = f === 'frosch';
   const dash = s => s.replace(/<(?:circle|ellipse|path)[^>]*stroke="none"[^>]*>/g, '').replace(/fill="(?!none)[^"]*"/g, `fill="${W}" stroke-dasharray="10 11"`);
-  const mund = F.mund ?? (t !== '0' ? 'M-29 11Q-13 32 5 14' : 'M-23 11Q0 35 23 11');
+  const mund = F.mund ?? 'M-23 11Q0 35 23 11', eng = (F.r ?? 48) / 48,
+    breit = f === 'pilz' && hinten === 'heilig' ? ' transform="translate(0 -20)"' : f === 'spiegelei' ? ' transform="translate(0 -1) scale(1.24)"' : ['pilz', 'krake'].includes(f) ? ' transform="scale(1.12)"' : '';
   const back = F.b(k), front = F.s?.(k) ?? '', eyes = two(ex, ey, 7, K);
   return `<svg class="${cls}" viewBox="-64 -80 128 136" aria-hidden="true"><g stroke="${K}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">${open
     ? `${dash(back)}<circle r="${F.r ?? 48}" fill="${W}" stroke-dasharray="11 12.6"/>${dash(front)}<g stroke="none">${eyes}</g>`
-    : `${back}<circle r="${F.r ?? 48}" fill="${F.kopf ?? k}"/>${F.m && !['pilz', 'spiegelei'].includes(f) ? F.m(k) : ''}${mund ? p(mund) : ''}${front}${['pilz', 'spiegelei'].includes(f) ? F.m(k) : ''}<g stroke="none">${eyes}</g>${t !== '0' ? `<g transform="translate(${F.r < 45 ? "20 15" : "26 17"})" stroke-width="3">${TATTOO[t].s}</g>` : ''}${h !== '0' ? `<g ${f === 'pilz' ? 'transform="translate(0 -40) scale(.62)"' : frosch ? 'transform="translate(0 -29) scale(.62)"' : ''}>${KOPF[h].s}</g>` : ''}${g !== '0' ? `<g transform="translate(0 ${['bart', 'nase', 'kaugummi'].includes(g) ? -9 : ey})${frosch && !['bart', 'nase', 'kaugummi'].includes(g) ? ' scale(1.35 1)' : ''}">${GESICHT[g].s}</g>` : ''}`}</g></svg>`;
+    : `${hinten !== '0' ? `<g${breit}>${HINTEN[hinten].s}</g>` : ''}${back}<circle r="${F.r ?? 48}" fill="${F.kopf ?? k}"/>${F.m && !['pilz', 'spiegelei'].includes(f) ? F.m(k) : ''}${mund ? p(mund) : ''}${front}${['pilz', 'spiegelei'].includes(f) ? F.m(k) : ''}<g stroke="none">${eyes}</g>${hals !== '0' ? `<g stroke-width="5" transform="scale(${eng.toFixed(2)})">${HALS[hals].s}</g>` : ''}${h !== '0' ? `<g ${f === 'pilz' ? 'transform="translate(0 -40) scale(.62)"' : frosch ? 'transform="translate(0 -29) scale(.62)"' : ''}>${KOPF[h].s}</g>` : ''}${g !== '0' ? `<g transform="translate(0 ${['bart', 'nase', 'kaugummi'].includes(g) ? -9 : ey})${frosch && !['bart', 'nase', 'kaugummi'].includes(g) ? ' scale(1.35 1)' : ''}">${GESICHT[g].s}</g>` : ''}${pfote !== '0' ? `<g stroke-width="5">${PFOTE[pfote].s(F.kopf ?? k)}</g>` : ''}`}</g></svg>`;
 }
 // frei(i, k): darf dieses Teil an Stelle i dabei sein?
 export const zufall = (frei = () => true) => { const r = a => a[Math.random() * a.length | 0], m = (o, i, p) => { const a = Object.keys(o).filter(k => frei(i, k)); return a.length && Math.random() < p ? r(a) : '0'; };
-  return [r(Object.keys(FIGUREN)), Math.random() * FARBEN.length | 0, m(KOPF, 2, .6), m(GESICHT, 3, .6), m(TATTOO, 4, .4)].join('-'); };
+  return [r(Object.keys(FIGUREN)), Math.random() * FARBEN.length | 0, m(KOPF, 2, .6), m(GESICHT, 3, .6), m(HALS, 4, .35), m(PFOTE, 5, .35), m(HINTEN, 6, .25)].join('-'); };
