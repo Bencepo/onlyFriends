@@ -4,3 +4,6 @@ www/
 ios/App/App/public/
 ios/DerivedData/
 ios/capacitor-cordova-ios-plugins/
+
+tools/klicktest/fakep.mjs
+__pycache__/
