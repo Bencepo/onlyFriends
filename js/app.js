@@ -91,6 +91,9 @@ async function pushBox(short) {
   return `<div class="box ${short ? 'hot' : ''}" ${short ? 'style="margin:16px 0"' : ''}><h2>${t('push_h')}</h2><p>${t({ on: 'push_is_on', off: 'push_p' }[s] ?? 'push_' + s)}</p>${s === 'off' || short ? `<div class="row">${s === 'off' ? `<button class="btn small" data-do="pushOn">${t('push_btn')}</button>` : ''}${short ? `<button class="btn alt small" data-do="pushLater">${t('push_later')}</button>` : ''}</div>` : s === 'on' ? `<button class="link" style="justify-self:start" data-do="pushOff">${t('push_stop')}</button>` : ''}</div>`;
 }
 const codeRow = c => `<div class="person"><button data-do="copy" data-v="${esc(c)}">${esc(c)}</button><button class="btn small" data-do="invShare" data-v="${esc(c)}">${t('inv_share')}</button></div>`;
+// "Was wir speichern": das Wichtigste auf einen Blick, der Rest zum Aufklappen
+const gespeichert = () => { const zeile = ([k, i]) => `<li><span class="rnd">${i}</span><div><h3>${t(k)}</h3><p>${t(k + '_p')}</p></div></li>`;
+  return `<ul class="daten">${[['pv_never', ic.shield], ['pv_you', ic.me], ['pv_meet', ic.mine], ['pv_people', RULES[3]], ['pv_gone', ic.clock]].map(zeile).join('')}</ul><details class="mehr"><summary class="link">${t('pv_more')}</summary><dl>${['pv_push', 'pv_maps', 'pv_cal', 'pv_dev', 'pv_fb', 'pv_ban'].map(k => `<dt>${t(k)}</dt><dd>${t(k + '_p')}</dd>`).join('')}</dl></details>`; };
 const backTo = h => `<a class="link" href="#${h}" style="text-decoration:none">${ic.back}${t('back')}</a>`;
 
 const views = {
@@ -100,7 +103,7 @@ const views = {
     const up = authMode === 'signup';
     return `<div class="land"><div class="poster">${scene()}<h1>${t('tagline')}</h1></div><div class="stack">${invite && up ? `<h2>${t('invited')}</h2>` : ''}<p>${t('intro')}</p>${up ? await previewBox() : ''}
     <form data-form="auth"><label class="f">${t('email')}<input id="em" name="email" type="email" autocomplete="email" required></label><label class="f">${t('password')}<input id="pw" name="password" type="password" minlength="8" autocomplete="${up ? 'new' : 'current'}-password" required></label>
-    <button class="btn">${t(up ? 'signup' : 'login')}</button></form><button class="link" data-do="mode">${t(up ? 'to_login' : 'to_signup')}</button>${up ? '' : `<button class="link" data-do="forgot">${t('forgot')}</button>`}${langs()}${looks()}<details><summary class="link">${t('privacy')}</summary><p>${t('privacy_p')}</p>${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</details></div></div>`;
+    <button class="btn">${t(up ? 'signup' : 'login')}</button></form><button class="link" data-do="mode">${t(up ? 'to_login' : 'to_signup')}</button>${up ? '' : `<button class="link" data-do="forgot">${t('forgot')}</button>`}${langs()}${looks()}<details><summary class="link">${t('privacy')}</summary>${gespeichert()}${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</details></div></div>`;
   },
   async rules() {
     if (quiz) {
@@ -198,7 +201,7 @@ const views = {
     <div class="box"><h2>${t('friends_h')}</h2>${c.met ? `<p><b>${esc(t(c.met === 1 ? 'met_1' : 'met', { n: c.met }))}</b></p>` : ''}${c.friends.map(p => `<div class="person"><span class="ava">${face(p.avatar, p.id)}</span><div class="nm"><b>${esc(p.name)}</b></div><button class="link" data-do="unfriend" data-p="${esc(p.id)}">${t('remove')}</button></div>`).join('') || `<p>${t('friends_none')}</p>`}</div>
     ${c.blocked.length ? `<div class="box"><h2>${t('blocked_h')}</h2>${c.blocked.map(p => `<div class="person"><div class="nm"><b>${esc(p.name)}</b></div><button class="link" data-do="unblock" data-p="${esc(p.id)}">${t('unblock')}</button></div>`).join('')}</div>` : ''}
     ${c.admin ? '' : `<div class="box"><h2>${t('own_inv')}</h2><p>${esc(t('own_inv_p', { n: c.to_go }))}</p>${c.codes.length ? `<div class="codes">${c.codes.map(codeRow).join('')}</div>` : ''}</div>`}
-    ${await pushBox()}<div class="stack"><h2>${t('look')}</h2>${looks()}</div><div class="stack"><h2>${t('language')}</h2>${langs()}</div><div class="box"><h2>${t('fb_h')}</h2><p>${t('fb_p')}</p><button class="btn small" style="justify-self:start" data-do="fb">${t('fb_btn')}</button></div><div class="box"><h2>${t('rules_h')}</h2><a class="link" href="#rules" style="justify-self:start">${t('rules_btn')}</a></div><div class="box"><h2>${t('privacy')}</h2><p>${t('privacy_p')}</p>${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</div>
+    ${await pushBox()}<div class="stack"><h2>${t('look')}</h2>${looks()}</div><div class="stack"><h2>${t('language')}</h2>${langs()}</div><div class="box"><h2>${t('fb_h')}</h2><p>${t('fb_p')}</p><button class="btn small" style="justify-self:start" data-do="fb">${t('fb_btn')}</button></div><div class="box"><h2>${t('rules_h')}</h2><a class="link" href="#rules" style="justify-self:start">${t('rules_btn')}</a></div><div class="box"><h2>${t('privacy')}</h2>${gespeichert()}${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</div>
     <div class="row">${api.demo ? '' : `<button class="link" data-do="logout">${t('logout')}</button>`}<button class="link" data-do="del">${t('del')}</button></div></div>`;
   },
   async avatar() {
