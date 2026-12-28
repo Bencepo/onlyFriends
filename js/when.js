@@ -24,9 +24,9 @@ function inner(s, now) {
   <div class="w-days">${Array.from({ length: 7 }, (_, i) => `<i aria-hidden="true">${fmt(new Date(2024, 0, i + 1), { weekday: 'short' }).slice(0, 2)}</i>`).join('')}${'<span></span>'.repeat(gap)}${Array.from({ length: days - skip }, (_, i) => cell(i + skip)).join('')}</div>`;
 }
 const attrs = s => Object.entries(s).map(([k, v]) => `data-${k}="${v}"`).join(' ');
-// value = bisheriger Beginn beim Bearbeiten, sonst leer
-export function picker(value, now) {
-  const s = { day: value.slice(0, 10), h: value ? +value.slice(11, 13) : '', m: value ? +value.slice(14, 16) : 0, old: value, tab: 'day', month: value.slice(0, 7) || key(new Date(now)).slice(0, 7) };
+// value = Vorauswahl, old = bisheriger Beginn beim Bearbeiten (bleibt immer waehlbar)
+export function picker(value, now, old = value) {
+  const s = { day: value.slice(0, 10), h: value ? +value.slice(11, 13) : '', m: value ? +value.slice(14, 16) : 0, old, tab: 'day', month: value.slice(0, 7) || key(new Date(now)).slice(0, 7) };
   // Am Monatsende ist der laufende Monat fast leer: gleich den naechsten zeigen
   if (!value && new Date(now + 3 * 24 * HOUR).getMonth() !== new Date(now).getMonth()) s.month = key(new Date(now + 3 * 24 * HOUR)).slice(0, 7);
   return `<div class="f" role="group" aria-label="${t('c_when')}"><b>${t('c_when')}</b><div class="when" ${attrs(s)}>${inner(s, now)}</div><input type="hidden" id="n-s" name="starts" value="${value}"></div>`;

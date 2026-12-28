@@ -20,7 +20,7 @@ const local = d => { const x = new Date(d), p = n => String(n).padStart(2, '0');
 const score = s => !s?.total ? t('score_new') : t('score', s);
 const ms = d => new Date(d).getTime();
 
-let api, me = null, authMode = 'signup', timer = null, last = '', dirty = null, filter = { d: '', c: '' }, runId = 0, after = '', mail = '', quiz = null, invite = '', av = null;
+let ansEnde = false, api, me = null, authMode = 'signup', timer = null, last = '', dirty = null, filter = { d: '', c: '' }, runId = 0, after = '', mail = '', quiz = null, invite = '', av = null;
 
 function toast(m) { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3200); }
 const fail = e => { console.error(e); toast(t(has('e_' + e.code) ? 'e_' + e.code : 'e_')); };
@@ -131,7 +131,7 @@ const views = {
   },
   async new(c) {
     return `<form data-form="create" style="max-width:640px;margin:auto"><h1>${t('create')}</h1><fieldset><legend>${t('c_what')}</legend>${catChips('radio', 'category', [c || 'food'])}</fieldset>
-    ${picker('', api.now())}<label class="f">${t('c_long')}<select id="n-l" name="minutes">${[60, 90, 120, 180, 240, 360].map(m => `<option value="${m}" ${m === 120 ? 'selected' : ''}>${t('hours', { n: (m / 60).toLocaleString(lang) })}</option>`).join('')}</select></label><p id="spont" class="pill y" style="justify-self:start" hidden>${t('c_spont')}</p>
+    ${picker(entwurfZeit(), api.now(), '')}<label class="f">${t('c_long')}<select id="n-l" name="minutes">${[60, 90, 120, 180, 240, 360].map(m => `<option value="${m}" ${m === 120 ? 'selected' : ''}>${t('hours', { n: (m / 60).toLocaleString(lang) })}</option>`).join('')}</select></label><p id="spont" class="pill y" style="justify-self:start" hidden>${t('c_spont')}</p>
     <label class="f">${t('district')}<select id="n-d" name="district">${opts(DISTRICTS, me.district)}</select></label><label class="f">${t('c_place')}<input id="n-p" name="place" required minlength="3" maxlength="120" placeholder="${t('c_place_ph')}"></label>
     <div><div class="half"><label class="f">${t('c_min')}<input id="n-min" name="min_n" type="number" inputmode="numeric" min="3" max="30" value="3" required></label><label class="f">${t('c_max')}<input id="n-max" name="max_n" type="number" inputmode="numeric" min="3" max="30" value="6" required></label></div><p class="soft" style="margin-top:6px">${t('c_people')}</p></div>
     <label class="f">${t('c_repeat')}<select id="n-r" name="repeats">${[0, 7, 14, 28].map(x => `<option value="${x}">${t('rep_' + x)}</option>`).join('')}</select></label><label class="check"><input type="checkbox" id="n-f" name="fresh" checked>${t('c_fresh')}</label>
@@ -221,6 +221,14 @@ const views = {
 };
 const greet = e => { if (e.welcome) setTimeout(() => open(`<h2>${esc(e.host?.name)}</h2><p>${esc(e.welcome)}</p><button class="btn wide" data-do="shut">${t('close')}</button>`)); };
 const view = { name: '', id: null, e: null };
+// Sitzung abgelaufen: zur Anmeldung, nicht zur Registrierung; die Adresse bleibt stehen
+const raus = () => { if (me) toast(t('e_no_login')); me = null; authMode = 'login'; };
+// Ladebalken, wenn etwas laenger als einen Moment dauert
+let leise = false, warten = 0; const laden = async p => { const x = setTimeout(() => document.body.classList.add('laedt'), 180); warten++; try { return await p; } finally { clearTimeout(x); if (!--warten) document.body.classList.remove('laedt'); } };
+// Entwurf fuer ein neues Treffen: bleibt in diesem Tab erhalten, bis es veroeffentlicht ist
+const entwurf = () => { try { return JSON.parse(sessionStorage.getItem('fs-entwurf')) || {}; } catch { return {}; } };
+const merken = () => { const f = $('form[data-form=create]'); if (!f) return; const o = {}; for (const [k, v] of new FormData(f)) (o[k] ??= []).push(v); try { sessionStorage.setItem('fs-entwurf', JSON.stringify(o)); } catch {} };
+function auffuellen(c) { const f = $('form[data-form=create]'), o = entwurf(); if (!f || !o.minutes) return; for (const x of f.elements) { if (!x.name || x.name === 'starts' || x.name === 'category' && (c || !o.category)) continue; if (/checkbox|radio/.test(x.type)) x.checked = !!o[x.name]?.includes(x.value); else if (o[x.name]) x.value = o[x.name][0]; } }
 
 function route() {
   if (!api.loggedIn()) return ['auth']; if (!me) return ['onboard']; if (me.banned) return ['banned'];
@@ -234,16 +242,19 @@ function route() {
 }
 async function render(fresh = true) {
   const run = ++runId, [name, id] = route();
-  let html; try { html = await views[name](id); if (['feed', 'mine', 'event', 'new', 'avatar'].includes(name)) html += `<p class="fb"><button class="link" data-do="fb">${ic.talk}${t('fb_btn')}</button></p>`; }
-  catch (e) { if (run !== runId) return; if (e.code === 'no_login') { me = null; return render(); } if (e.code === 'banned') { me = await api.rpc('me').catch(() => null); return render(); }
-    if (!fresh) return; fail(e); if (['event', 'chat'].includes(name) && e.code !== 'offline') { location.hash = name === 'chat' && e.code === 'not_member' ? 'e-' + id : 'feed'; return; } html = `<div class="none"><p>${t(has('e_' + e.code) ? 'e_' + e.code : 'e_')}</p></div>`; }
+  if (view.name && (view.name !== name || view.id !== id)) for (const a of $('#tabs').querySelectorAll('a')) a.toggleAttribute('aria-current', a.hash === '#' + name);
+  let html; try { leise = !fresh; const seite = views[name](id); leise = false; html = await seite; if (['feed', 'mine', 'event', 'new', 'avatar'].includes(name)) html += `<p class="fb"><button class="link" data-do="fb">${ic.talk}${t('fb_btn')}</button></p>`; }
+  catch (e) { if (run !== runId) return; if (e.code === 'no_login') { raus(); return render(); } if (e.code === 'banned') { me = await api.rpc('me').catch(() => null); return render(); }
+    if (!fresh) return; fail(e); if (['event', 'chat'].includes(name) && e.code !== 'offline') { location.hash = name === 'chat' && e.code === 'not_member' ? 'e-' + id : 'feed'; return; } html = `<div class="none retry">${apart()}<p>${t(has('e_' + e.code) ? 'e_' + e.code : 'e_')}</p><button class="btn" data-do="again2">${t('retry')}</button></div>`; }
   if (run !== runId) return;
   const moved = view.name !== name || view.id !== id; view.name = name; view.id = id;
   if (fresh || moved || html !== last) {
     // Beim stillen Nachladen Eingaben nicht verlieren
     const chatEl = $('#chat');
-    if (!fresh && !moved && name === 'chat' && chatEl) { const x = document.createElement('div'); x.innerHTML = html; chatEl.replaceWith(x.querySelector('#chat')); scrollTo(0, 1e9); }
+    if (!fresh && !moved && name === 'chat' && chatEl) { const x = document.createElement('div'); x.innerHTML = html; const unten = innerHeight + scrollY > document.documentElement.scrollHeight - 160, y = scrollY, neu = x.querySelectorAll('.msg').length > chatEl.querySelectorAll('.msg').length || x.querySelector('.msg:last-child')?.textContent !== chatEl.querySelector('.msg:last-child')?.textContent; chatEl.replaceWith(x.querySelector('#chat')); if (unten || ansEnde) scrollTo(0, 1e9); else { scrollTo(0, y); if (neu) toast(t('new_msgs')); } ansEnde = false; }
+    else if (!fresh && !moved && ['new', 'edit'].includes(name)) {}
     else if (fresh || moved || !main.contains(document.activeElement) || !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) main.innerHTML = html;
+    if (name === 'new' && (fresh || moved)) auffuellen(id);
     last = html;
   }
   if (moved) scrollTo(0, name === 'chat' ? 1e9 : 0);
@@ -304,7 +315,8 @@ const copy = async s => { try { await navigator.clipboard.writeText(s); toast(t(
 const shuffle = l => { for (let i = l.length; i > 1;) { const j = Math.random() * i-- | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; };
 const acts = {
   shut() { dlg.close(); return true; },
-  when(d) { tap(d, api.now()); const v = $('#n-s').value; if ($('#spont')) $('#spont').hidden = !(v && new Date(v) - api.now() < 864e5); return true; },
+  when(d) { tap(d, api.now()); const v = $('#n-s').value; if ($('#spont')) $('#spont').hidden = !(v && new Date(v) - api.now() < 864e5); merken(); return true; },
+  again2() { return false; },
   avTab(d) { av.tab = +d.n; }, avRandom() { av.v = lies(zufall(mine)); av.own = true; },
   wonPut(d) { av = { v: lies(d.v), tab: 0, own: true }; dlg.close(); location.hash = 'avatar'; },
   avPick(d) { if (av.tab === 0 && !av.own) av.v[1] = FIGUREN[d.v].f; if (av.tab === 1) av.own = true; av.v[av.tab] = av.tab === 1 ? +d.v : d.v; },
@@ -320,7 +332,7 @@ const acts = {
   async pushOn() { if (!await pushOn(api, lang)) toast(t('push_denied')); },
   async pushOff() { await pushOff(api); },
   pushLater() { try { localStorage.setItem('of-push-later', '1'); } catch {} },
-  async logout() { if (!api.demo) await pushOff(api).catch(() => {}); api.logout(); me = null; after = ''; quiz = null; location.hash = ''; },
+  async logout() { if (!api.demo) await pushOff(api).catch(() => {}); api.logout(); me = null; authMode = 'login'; after = ''; try { sessionStorage.removeItem('fs-entwurf'); } catch {} quiz = null; location.hash = ''; },
   async join() { if (!me.rules) { after = 'e-' + view.id; location.hash = 'rules'; return true; } const e = view.e, free = !e.spontaneous && ms(e.starts) - api.now() > 864e5; if (!await ask(t('join_h'), free ? t('join_free', { t: when(ms(e.starts) - 864e5) }) : t('join_hard'), t('join'))) return true; await api.rpc('join_event', { event: e.id }); toast(t('joined')); },
   async wait(d) { if (d.v) { if (!me.rules) { after = 'e-' + view.id; location.hash = 'rules'; return true; } if (!await ask(t('wait_h'), t('wait_ask'), t('wait_btn'))) return true; } await api.rpc('wait', { event: view.id, yes: !!d.v }); },
   moveOk: () => api.rpc('move_ok', { event: view.id }),
@@ -349,6 +361,7 @@ const acts = {
   async del() { if (!await ask(t('del_h'), t('del_p'), t('del'))) return true; await api.rpc('delete_me'); if (api.deleted) await api.deleted(); else api.logout(); me = api.loggedIn() ? await api.rpc('me') : null; location.hash = ''; },
 };
 // Ohne Datum und Uhrzeit nicht absenden, sondern hinfuehren
+const entwurfZeit = () => { const s = entwurf().starts?.[0] || ''; return s && new Date(s) > api.now() + 36e5 ? s : ''; };
 const noTime = f => { if (f.get('starts')) return false; toast(t('w_first')); $('.when').scrollIntoView({ block: 'center' }); return true; };
 const forms = {
   async auth(f) { await api[authMode](f.get('email').trim(), f.get('password')); me = await api.rpc('me'); },
@@ -358,13 +371,13 @@ const forms = {
   async onboard(f) { me = await api.rpc('join_app', { code: f.get('code'), name: f.get('name'), interests: f.getAll('interests'), district: f.get('district'), adult: !!f.get('adult') }); await pending(); if (!/^#e-/.test(location.hash)) location.hash = 'feed'; },
   async edit(f) { if (noTime(f)) return true; const e = view.e; if (!await ask(t('edit_ask_h'), t('edit_ask'), t('save'))) return true; const s = f.get('starts'); await api.rpc('edit_event', { event: e.id, place: f.get('place'), starts: s === local(e.starts) ? e.starts : new Date(s).toISOString(), minutes: +f.get('minutes'), max_n: +f.get('max_n') }); toast(t('saved')); location.hash = 'e-' + e.id; return true; },
   async fb(f) { const os = /iPhone|iPad/.test(navigator.userAgent) ? 'iOS' : /Android/.test(navigator.userAgent) ? 'Android' : 'Desktop'; await api.rpc('feedback', { body: f.get('body'), page: `${location.hash || '#feed'}, ${look}, ${lang}, ${os} ${innerWidth}×${innerHeight}` }); dlg.close(); toast(t('fb_ok')); return true; },
-  async create(f) { if (noTime(f)) return true; const id = await api.rpc('create_event', { category: f.get('category'), traits: f.getAll('traits'), district: f.get('district'), place: f.get('place'), starts: new Date(f.get('starts')).toISOString(), minutes: +f.get('minutes'), min_n: +f.get('min_n'), max_n: +f.get('max_n'), welcome: f.get('welcome'), fresh: !!f.get('fresh'), repeats: +f.get('repeats') }); location.hash = 'e-' + id; return true; },
+  async create(f) { if (noTime(f)) return true; const id = await api.rpc('create_event', { category: f.get('category'), traits: f.getAll('traits'), district: f.get('district'), place: f.get('place'), starts: new Date(f.get('starts')).toISOString(), minutes: +f.get('minutes'), min_n: +f.get('min_n'), max_n: +f.get('max_n'), welcome: f.get('welcome'), fresh: !!f.get('fresh'), repeats: +f.get('repeats') }); try { sessionStorage.removeItem('fs-entwurf'); } catch {} location.hash = 'e-' + id; return true; },
   async checkin(f) { await checkin(view.id, f.get('code')); },
-  async say(f, el) { await api.rpc('say', { event: view.id, body: f.get('body'), relevant: !!f.get('relevant') }); el.reset(); await render(false); $('#say')?.focus(); return true; },
+  async say(f, el) { await api.rpc('say', { event: view.id, body: f.get('body'), relevant: !!f.get('relevant') }); el.reset(); ansEnde = true; await render(false); $('#say')?.focus(); return true; },
   async profile(f) { me = await api.rpc('update_me', { interests: f.getAll('interests'), district: f.get('district') }); toast(t('saved')); },
 };
 let busy = false;
-async function run(fn) { if (busy) return; busy = true; try { if (await fn() !== true) await render(); } catch (e) { fail(e); if (e.code === 'no_login') { me = null; await render(); } else if (e.code === 'rules') { me = await api.rpc('me'); after = location.hash.slice(1); location.hash = 'rules'; } else if (['closed', 'full', 'held'].includes(e.code)) await render(); } finally { busy = false; } }
+async function run(fn) { if (busy) return; busy = true; try { if (await fn() !== true) await render(); } catch (e) { fail(e); if (e.code === 'no_login') { raus(); await render(); } else if (e.code === 'rules') { me = await api.rpc('me'); after = location.hash.slice(1); location.hash = 'rules'; } else if (['closed', 'full', 'held'].includes(e.code)) await render(); } finally { busy = false; } }
 addEventListener('click', ev => { const b = ev.target.closest('[data-do]'); if (!b) return; if (b.dataset.do === 'shut') return dlg.close(); const { do: a, v, n } = b.dataset;
   run(() => acts[a](b.dataset)).then(() => { if (/^av(Tab|Pick)$/.test(a)) $(a === 'avTab' ? `[data-do=avTab][data-n="${n}"]` : `[data-do=avPick][data-v="${v}"]`)?.focus({ preventScroll: true }); }); });
 addEventListener('submit', ev => { ev.preventDefault(); const el = ev.target; run(() => forms[el.dataset.form](new FormData(el), el)); });
@@ -374,6 +387,8 @@ addEventListener('change', ev => { const x = ev.target;
   if (x.id === 'd-who') run(async () => { api.become(x.value); av = null; me = await api.rpc('me'); if (view.name === 'chat') { location.hash = 'e-' + view.id; } });
   if (x.id === 'd-time' && x.value) { api.skipTo(+x.value); run(async () => { me = await api.rpc('me'); }).then(feiern); }
   if (x.id === 'n-min' && +x.value > +$('#n-max').value) $('#n-max').value = x.value; });
+addEventListener('input', ev => { if (ev.target.closest?.('form[data-form=create]')) merken(); });
+addEventListener('online', () => { if (api) render(!!$('.retry')); });
 const sync = () => { if (api && !api.demo && me && !me.banned) pushSync(api, lang).catch(console.error); };
 async function pending() {
   const i = location.hash.match(/^#i-([\w-]{4,20})$/); if (i) { if (!me) { invite = i[1]; try { sessionStorage.setItem('of-inv', invite); } catch {} } history.replaceState(null, '', '#feed'); }
@@ -384,7 +399,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ap
 try {
   const slow = setTimeout(() => { if ($('#boot')) $('#boot').textContent = t('d_load'); }, 600);
   ({ api } = await import('./api.js')); clearTimeout(slow);
-  if (api.loggedIn()) me = await api.rpc('me').catch(e => { if (e.code !== 'no_login') throw e; return null; });
+  for (const k of ['rpc', 'login', 'signup', 'forgot', 'reset']) { const f = api[k]; if (f) api[k] = (...a) => leise ? f(...a) : laden(f(...a)); }
+  if (api.loggedIn()) me = await api.rpc('me').catch(e => { if (e.code !== 'no_login') throw e; authMode = 'login'; toast(t('e_no_login')); return null; });
   try { invite = sessionStorage.getItem('of-inv') || ''; } catch {}
   await pending(); await render(); sync(); feiern(!api.demo);
   onOpen(u => { if (location.hash === u) render(); else location.hash = u; });

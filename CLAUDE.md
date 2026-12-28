@@ -35,9 +35,10 @@ App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die
 
 ## So wird gearbeitet
 1. `npm install`, ändern, dann `npm run version-stamp` (Fingerabdruck gegen alten Browser-Cache) und `npm test`.
-2. Oberfläche prüfen: `python3 tools/klicktest/ui.py`, dazu `looks.py`, `avatar.py`, `rest.py`, `srv.py`, `push.py`. Bilder landen in `/tmp/fs`. Braucht Python mit Playwright und Pillow. Danach die Bilder wirklich ansehen, auch Dunkelmodus und 320 px Breite.
-3. Datenbank-Änderung: zuerst in `schema.txt` und `supabase-setup.sql` samt Test, dann als Migration live, dann erst die App pushen. Neue Funktionen in `app` für `public, anon, authenticated` sperren, neue in `public` nur für `authenticated` freigeben (Liste am Ende von `schema.txt`).
-4. Bilder und Icons neu erzeugen: `python3 tools/bilder/app-art.py`.
+2. Belastung prüfen: `node tools/belastung/last.mjs` (Datenbank mit bis zu 1.000 Leuten), `python3 tools/belastung/affe.py` (zufälliges Tippen), `python3 tools/belastung/faelle.py` (Funkloch, letzter Platz, lange Texte).
+3. Oberfläche prüfen: `python3 tools/klicktest/ui.py`, dazu `looks.py`, `avatar.py`, `rest.py`, `srv.py`, `push.py`. Bilder landen in `/tmp/fs`. Braucht Python mit Playwright und Pillow. Danach die Bilder wirklich ansehen, auch Dunkelmodus und 320 px Breite.
+4. Datenbank-Änderung: zuerst in `schema.txt` und `supabase-setup.sql` samt Test, dann als Migration live, dann erst die App pushen. Neue Funktionen in `app` für `public, anon, authenticated` sperren, neue in `public` nur für `authenticated` freigeben (Liste am Ende von `schema.txt`).
+5. Bilder und Icons neu erzeugen: `python3 tools/bilder/app-art.py`.
 
 ## Gestaltung
 - Logo A: zwei überlappende Kreise, jeder mit einem Auge, teilen sich ein Lächeln. Daraus kommt alles Weitere: Kreise, runde Knöpfe, Avatare als Logo-Köpfe.

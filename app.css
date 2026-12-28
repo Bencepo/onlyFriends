@@ -181,3 +181,6 @@ div.f{display:grid;gap:9px}
 .w-mins{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.w-mins button{flex:1 1 66px;min-height:52px;border-radius:99px;background:var(--bg);font-weight:800;border:3px solid transparent;font-variant-numeric:tabular-nums}
 .w-days [aria-pressed=true],.w-hours [aria-pressed=true],.w-mins [aria-pressed=true]{background:var(--main);color:var(--on-main);border:3px solid var(--edge)}
 @media(max-width:350px){.w-mins button{flex-basis:40%}.when{padding:12px 8px}.w-tabs button{padding:6px 4px;gap:5px;font-size:16px}}
+.facts span,.nm b,.box p,.none p{overflow-wrap:anywhere}
+/* Ladebalken unter der Statusleiste */
+.laedt:before{content:"";position:fixed;z-index:8;top:env(safe-area-inset-top);left:0;height:5px;width:40%;border-radius:9px;background:var(--main);animation:laedt 1s ease-in-out infinite alternate}@keyframes laedt{to{left:60%}}
