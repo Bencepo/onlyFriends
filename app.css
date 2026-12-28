@@ -185,4 +185,9 @@ div.f{display:grid;gap:9px}
 /* Ladebalken unter der Statusleiste */
 .laedt:before{content:"";position:fixed;z-index:8;top:env(safe-area-inset-top);left:0;height:5px;width:40%;border-radius:9px;background:var(--main);animation:laedt 1s ease-in-out infinite alternate}@keyframes laedt{to{left:60%}}
 .netz{background:var(--card);border:2px dashed var(--line);border-radius:99px;padding:8px 18px;margin:0 0 14px;text-align:center;font-size:15px;font-weight:700}
-:root:has(.send,.av-save) #toast{bottom:calc(164px + env(safe-area-inset-bottom))}:root:has(#tabs[hidden]) #toast{bottom:calc(20px + env(safe-area-inset-bottom))}
+:root:has(.send,.av-save,.leiste) #toast{bottom:calc(164px + env(safe-area-inset-bottom))}:root:has(#tabs[hidden]) #toast{bottom:calc(20px + env(safe-area-inset-bottom))}
+/* Wichtigster Knopf bleibt am unteren Rand sichtbar */
+.leiste{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));z-index:1;background:var(--bg);border-top:1px solid var(--line);margin:22px -16px 0;padding:10px 16px 12px;display:grid;gap:7px;justify-items:center}.leiste p{font-size:14px;font-weight:700;color:var(--soft)}.leiste .btn{max-width:520px}
+/* Ganze Zeile antippen oeffnet die Person */
+.wer{display:flex;align-items:center;gap:11px;flex:1 1 200px;text-align:left;min-height:52px}.wer .nm{flex:1}.wer small{font-weight:400}button.wer:hover b{text-decoration:underline;text-underline-offset:3px}.dots{stroke-width:3.4!important;color:var(--soft)}
+.wen{display:grid;justify-items:center;text-align:center;gap:4px}.wen .fig{width:104px;height:111px;margin-bottom:6px}

@@ -102,7 +102,7 @@ const D = {
   waiting: ["{n} Leute warten schon.", "{n} people are waiting."],
   waiting_1: ["Eine Person wartet schon.", "One person is waiting."],
   block: ["Blockieren", "Block"],
-  block_only: ["Nur blockieren", "Just block"],
+ 
   block_h: ["{name} blockieren?", "Block {name}?"],
   block_p: ["Du siehst keine Nachrichten und keine Treffen dieser Person mehr. Sie sieht keine neuen Treffen mit dir und erfährt nichts davon. Gemeinsame Zusagen bleiben bestehen.", "You no longer see messages or meetups from this person. They no longer see new meetups with you and are not told. Meetups you both joined stay as they are."],
   block_ok: ["Blockiert. Aufheben kannst du das im Profil.", "Blocked. You can undo this in your profile."],
