@@ -255,6 +255,10 @@ begin
   end loop;
 end $$;
 
+-- Genauer Treffpunkt: Gaeste sehen ihn erst 2 Stunden vor Beginn, Host und Co-Host immer. Vorher steht nur der Stadtteil da.
+create or replace function app.place_at(e app.events) returns timestamptz language sql stable as $$ select e.starts_at - interval '2 hours' $$;
+create or replace function app.sees_place(e app.events, role text) returns boolean language sql stable as $$
+  select role <> 'guest' or (e.status <> 'cancelled' and app.now() >= app.place_at(e)) $$;
 create or replace function app.card(e app.events, me uuid) returns jsonb language sql stable as $$
   select jsonb_build_object(
     'id', e.id, 'category', e.category, 'traits', e.traits, 'district', e.district,
@@ -267,7 +271,7 @@ create or replace function app.card(e app.events, me uuid) returns jsonb languag
     -- Avatare von mir und allen, die ich schon getroffen habe
     'faces', case when m.person is not null and m.left_at is null then (select jsonb_agg(p.avatar order by k.person <> me, k.joined_at) from app.members k join app.profiles p on p.id = k.person
         where k.event = e.id and k.left_at is null and (k.person = me or app.known(me, k.person))) end,
-    'place', case when m.person is not null and m.left_at is null then e.place end,
+    'place', case when m.person is not null and m.left_at is null and app.sees_place(e, m.role) then e.place end, 'place_at', app.place_at(e),
     'waiting', (select count(*) from app.waitlist w where w.event = e.id),
     'my_wait', (select (select count(*) from app.waitlist q where q.event = e.id and q.at <= w.at) from app.waitlist w where w.event = e.id and w.person = me),
     'blocked_here', exists (select 1 from app.members k join app.blocks b on b.person = me and b.other = k.person where k.event = e.id and k.left_at is null),
@@ -789,7 +793,7 @@ begin
   if app.rude(place) then perform app.fail('rude'); end if;
   if max_n is null or max_n > 30 or max_n < e.min_n or max_n < app.active(e.id) then perform app.fail('bad_max'); end if;
   shifted := starts is distinct from e.starts_at or e.ends_at <> starts + make_interval(mins => minutes);
-  changed := shifted or trim(place) <> e.place;
+  changed := shifted or (trim(place) <> e.place and app.now() >= app.place_at(e));
   if starts is distinct from e.starts_at then
     if starts is null or starts < app.now() + interval '59 minutes' then perform app.fail('too_soon'); end if;
     if starts > app.now() + interval '60 days' then perform app.fail('too_far'); end if;
@@ -847,7 +851,7 @@ begin
 end $$;
 -- Nur fuer die Edge Function cal. null = Schluessel unbekannt; ev null = alle kommenden Treffen
 create or replace function app.cal_events(k uuid, ev uuid) returns jsonb language sql stable as $$
-  select coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'category', e.category, 'district', e.district, 'place', e.place,
+  select coalesce((select jsonb_agg(jsonb_build_object('id', e.id, 'category', e.category, 'district', e.district, 'place', case when app.sees_place(e, m.role) then e.place end, 'place_at', app.place_at(e),
       'starts', e.starts_at, 'ends', e.ends_at, 'open', e.status = 'open') order by e.starts_at)
     from app.members m join app.events e on e.id = m.event
     where m.person = p.id and m.left_at is null and e.status in ('open','on') and e.ends_at > app.now() - interval '1 day' and (ev is null or e.id = ev)), '[]')

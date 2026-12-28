@@ -14,7 +14,7 @@ const TEXT: Record<string, [string, string]> = {
   hello: ['Benachrichtigungen sind an.', 'Notifications are on.'],
   new: ['Neues Treffen am {t}. Bist du dabei?', 'New meetup on {t}. Are you in?'],
   joined: ['{n} ist dabei.', '{n} is in.'], left: ['{n} hat abgesagt.', '{n} cancelled.'],
-  on: ['Es findet statt: {t}.', 'It is happening: {t}.'], cancelled: ['Das Treffen fällt leider aus.', 'This meetup is cancelled.'],
+  on: ['Es findet statt: {t}. Den genauen Treffpunkt siehst du jetzt in der App.', 'It is happening: {t}. The exact meeting point is now in the app.'], cancelled: ['Das Treffen fällt leider aus.', 'This meetup is cancelled.'],
   chat: ['Neue Nachrichten im Chat.', 'New messages in the chat.'], relevant: ['Wichtige Nachricht im Chat.', 'Important message in the chat.'],
   cohost: ['Magst du Co-Host sein?', 'Would you like to co-host?'],
   two: ['Ihr seid bisher zu zweit. Soll es trotzdem stattfinden?', 'It is just the two of you so far. Go ahead anyway?'],

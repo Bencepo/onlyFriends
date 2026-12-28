@@ -19,7 +19,7 @@ try:
   def jump(l): g.select_option('#d-time',label=l); g.wait_for_timeout(900)
   wide('1-feed')
   g.click('.ev:has-text("Spieleabend")'); g.wait_for_selector('h2:has-text("Wer kommt")'); wide('2-event')
-  who('Sofie'); assert g.locator('text=Die Adresse siehst du').count(); g.click('text=Verbindlich zusagen'); g.click('#ok'); g.wait_for_selector('dialog >> text=Bring gern'); g.click('dialog >> text=Schließen')
+  who('Sofie'); assert g.locator('text=Den genauen Treffpunkt sehen').count(); g.click('text=Verbindlich zusagen'); g.click('#ok'); g.wait_for_selector('dialog >> text=Bring gern'); g.click('dialog >> text=Schließen')
   g.click('text=Zum Chat'); g.wait_for_selector('.msg'); g.fill('#say','Freu mich!'); g.click('text=Senden'); g.wait_for_selector('.msg.me'); wide('3-chat')
   g.click('main >> text=Zurück'); g.wait_for_selector('h2:has-text("Wer kommt")')
   jump('Bis zum Beginn'); wide('4-checkin'); who('Kim'); g.click('text=Check-in-Code zeigen'); g.wait_for_function("document.querySelector('#dg')?.textContent.length>5"); wide('5-door'); code=g.inner_text('#dg'); g.click('dialog >> text=Schließen')
