@@ -51,9 +51,8 @@ Einladung per Code oder Link mit Vorschau, Regeln (eine Seite) mit Test vor der 
 Acht Freunde sind seit dem 27.12. eingeladen. Bisher ist nur Bens Profil fertig. Seit dem Umbau liegen zwischen Link und erstem sichtbaren Treffen nur noch Konto und eine Profilseite.
 
 ## Nächste Schritte
-1. **Einspielen:** Der Zweig `einstieg-und-warteliste` ist fertig getestet, aber noch nicht live. Reihenfolge: `migrations/2026-12-28-einstieg-warteliste-blockieren.sql` einspielen (Supabase fragt Ben um Bestätigung), Edge Function `push` neu bereitstellen (`verify_jwt` bleibt aus, sie prüft den Kopf `x-hook`), dann Zweig nach `main`. Danach diesen Punkt löschen.
-2. **Passwort vergessen einschalten:** Die Oberfläche ist fertig. Es fehlt ein Mailversand in Supabase (eigener SMTP-Zugang, trägt Ben selbst ein) und in der Mailvorlage „Reset password“ der Code `{{ .Token }}` statt des Links. Danach `MAIL = true` in `js/config.js`. Bis dahin zeigt die Seite die Kontaktadresse.
-3. Nutzungsbedingungen und Datenschutz als Entwurf, danach native Benachrichtigungen (brauchen das Apple-Konto).
-4. Kalenderdatei auf einem echten iPhone prüfen (`js/links.js`).
+1. **Passwort vergessen einschalten:** Die Oberfläche ist fertig. Es fehlt ein Mailversand in Supabase (eigener SMTP-Zugang, trägt Ben selbst ein) und in der Mailvorlage „Reset password“ der Code `{{ .Token }}` statt des Links. Danach `MAIL = true` in `js/config.js`. Bis dahin zeigt die Seite die Kontaktadresse.
+2. Nutzungsbedingungen und Datenschutz als Entwurf, danach native Benachrichtigungen (brauchen das Apple-Konto).
+3. Kalenderdatei auf einem echten iPhone prüfen (`js/links.js`).
 
 Offen bei Ben: Apple-Entwicklerkonto, Domains formerstrangers.de und .app, Markenprüfung wegen der deutschen Marke „Friends of Strangers“.
