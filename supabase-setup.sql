@@ -117,6 +117,43 @@ create table app.likes (
 );
 create index on app.likes (other);
 
+-- Regeln und Test: noetig vor der ersten Zusage oder dem ersten eigenen Treffen
+alter table app.profiles add column rules_at timestamptz;
+-- false = Host hat Zeit oder Ort geaendert und die Person hat noch nicht zugestimmt; bis dahin sagt sie frei ab
+alter table app.members add column moved_ok boolean not null default true;
+create table app.waitlist (
+  event uuid references app.events(id) on delete cascade, person uuid references app.profiles(id) on delete cascade,
+  at timestamptz not null, told boolean not null default false, primary key (event, person)
+);
+create index on app.waitlist (person);
+-- Blockieren erfaehrt die andere Person nie
+create table app.blocks (
+  person uuid references app.profiles(id) on delete cascade, other uuid references app.profiles(id) on delete cascade,
+  at timestamptz not null, primary key (person, other), check (person <> other)
+);
+create index on app.blocks (other);
+create table app.feedback (
+  id bigint generated always as identity primary key, person uuid references app.profiles(id) on delete set null,
+  body text not null check (char_length(body) between 3 and 1000), page text not null default '', open boolean not null default true, at timestamptz not null
+);
+create index on app.feedback (person);
+alter table app.waitlist enable row level security;
+alter table app.blocks enable row level security;
+alter table app.feedback enable row level security;
+revoke all on app.waitlist, app.blocks, app.feedback from public, anon, authenticated;
+
+create or replace function app.apart(a uuid, b uuid) returns boolean language sql stable as $$
+  select exists (select 1 from app.blocks x where (x.person = a and x.other = b) or (x.person = b and x.other = a)) $$;
+-- Dieses Treffen ist fuer mich unsichtbar: Jemand dort hat mich blockiert, oder ich den Host
+create or replace function app.shut_out(e uuid, me uuid) returns boolean language sql stable as $$
+  select exists (select 1 from app.members k join app.blocks b on b.person = k.person and b.other = me where k.event = e and k.left_at is null)
+    or exists (select 1 from app.events v join app.blocks b on b.person = me and b.other = v.host where v.id = e) $$;
+-- Grober Wortfilter gegen Beschimpfungen und Hetze. Alles andere regeln Meldungen, die ein Mensch prueft.
+create or replace function app.rude(x text) returns boolean language sql immutable as $$
+  select translate(lower(coalesce(x, '')), '013457@$', 'oieastas') ~ ('\m(n[i]gg(er|a)s?|neger\w*|kanak\w*|schlitzaug\w*|zigeuner\w*|judensau\w*|saujud\w*|schwuchtel\w*|faggots?|transen?|tranny|'
+    || 'spast|spasti|spasten|spastis|mongos?|retard(ed|s)?|fotzen?|nutten?|huren?|hurens[oö]hne?|schlampen?|cunts?|whores?|sluts?|wichser\w*|missgeburt\w*|'
+    || 'vergasen|sieg heil|heil hitler|white power|ausl[aä]nder raus|fick dich|verpiss dich|kill yourself|kys|bring dich um)\M') $$;
+
 -- Doppelte Absicherung: ohne Policy kommt niemand direkt an die Tabellen
 do $$ declare t text; begin
   for t in select tablename from pg_tables where schemaname = 'app' loop
@@ -204,6 +241,9 @@ begin
     update app.events set status = 'done', closed_at = app.now() where id = e.id;
   end loop;
 
+  delete from app.waitlist w using app.events v where v.id = w.event and (v.status not in ('open','on') or v.starts_at <= app.now());
+  perform app.fill(q.event) from (select distinct w.event from app.waitlist w) q;
+
   for e in select * from app.events where not purged
       and (case when status = 'cancelled' then closed_at else ends_at end) + interval '48 hours' <= app.now()
       and status in ('cancelled','done')
@@ -228,7 +268,10 @@ create or replace function app.card(e app.events, me uuid) returns jsonb languag
     'faces', case when m.person is not null and m.left_at is null then (select jsonb_agg(p.avatar order by k.person <> me, k.joined_at) from app.members k join app.profiles p on p.id = k.person
         where k.event = e.id and k.left_at is null and (k.person = me or app.known(me, k.person))) end,
     'place', case when m.person is not null and m.left_at is null then e.place end,
-    'me', case when m.person is not null then jsonb_build_object('role', m.role, 'offered', m.offered, 'go', m.go,
+    'waiting', (select count(*) from app.waitlist w where w.event = e.id),
+    'my_wait', (select (select count(*) from app.waitlist q where q.event = e.id and q.at <= w.at) from app.waitlist w where w.event = e.id and w.person = me),
+    'blocked_here', exists (select 1 from app.members k join app.blocks b on b.person = me and b.other = k.person where k.event = e.id and k.left_at is null),
+    'me', case when m.person is not null then jsonb_build_object('role', m.role, 'offered', m.offered, 'moved', not m.moved_ok, 'go', m.go,
         'left', m.left_at is not null, 'late', m.left_late, 'present', m.present, 'objected', m.objected, 'verdict', m.verdict) end)
   from (select 1) x left join app.members m on m.event = e.id and m.person = me $$;
 
@@ -253,7 +296,7 @@ begin
   select * into p from app.profiles where id = auth.uid();
   if p.id is null then return null; end if;
   return jsonb_build_object('id', p.id, 'name', p.name, 'interests', p.interests, 'district', p.district,
-    'admin', p.admin, 'avatar', p.avatar, 'goals', app.goals_of(p.id), 'pack', app.has_pack(p.id), 'supporter', p.supporter, 'banned', p.banned_at is not null, 'ban_reason', p.ban_reason, 'score', app.score(p.id), 'now', app.now());
+    'admin', p.admin, 'rules', p.rules_at is not null, 'avatar', p.avatar, 'goals', app.goals_of(p.id), 'pack', app.has_pack(p.id), 'supporter', p.supporter, 'banned', p.banned_at is not null, 'ban_reason', p.ban_reason, 'score', app.score(p.id), 'now', app.now());
 end $$;
 
 create or replace function public.join_app(code text, name text, interests text[], district text, adult boolean)
@@ -266,6 +309,7 @@ begin
   select * into i from app.invites v where v.code = upper(trim(join_app.code)) and v.used_at is null for update;
   if i.code is null then perform app.fail('bad_invite'); end if;
   if char_length(trim(join_app.name)) not between 2 and 24 then perform app.fail('bad_name'); end if;
+  if app.rude(join_app.name) then perform app.fail('rude'); end if;
   insert into app.profiles (id, name, interests, district, admin)
     values (me, trim(join_app.name), join_app.interests[1:12], join_app.district, i.admin);
   update app.invites v set used_by = me, used_at = app.now() where v.code = i.code;
@@ -318,7 +362,7 @@ declare me uuid := app.uid();
 begin
   perform app.settle();
   return coalesce((select jsonb_agg(app.card(e, me) order by e.starts_at) from app.events e
-    where (e.status in ('open','on') and e.starts_at > app.now())
+    where (e.status in ('open','on') and e.starts_at > app.now() and not app.shut_out(e.id, me))
        or exists (select 1 from app.members m where m.event = e.id and m.person = me and e.ends_at > app.now() - interval '30 days')), '[]');
 end $$;
 
@@ -328,7 +372,8 @@ begin
   perform app.settle();
   select * into e from app.events x where x.id = event_detail.event;
   select * into m from app.members x where x.event = e.id and x.person = me;
-  if e.id is null or (m.person is null and (e.status not in ('open','on') or e.starts_at <= app.now())) then perform app.fail('not_found'); end if;
+  if e.id is null or (m.person is null and (e.status not in ('open','on') or e.starts_at <= app.now()))
+    or ((m.person is null or m.left_at is not null) and app.shut_out(e.id, me)) then perform app.fail('not_found'); end if;
   j := app.card(e, me);
   if m.person is not null and m.left_at is null then
     j := j || jsonb_build_object(
@@ -352,6 +397,8 @@ create or replace function public.create_event(category text, traits text[], dis
 language plpgsql security definer set search_path = '' as $$
 declare me uuid := app.uid(); id uuid; spont boolean := starts < app.now() + interval '24 hours';
 begin
+  perform app.passed(me);
+  if app.rude(place) or app.rude(welcome) then perform app.fail('rude'); end if;
   if starts < app.now() + interval '59 minutes' then perform app.fail('too_soon'); end if;
   if starts > app.now() + interval '60 days' then perform app.fail('too_far'); end if;
   if minutes is null or minutes not between 30 and 720 then perform app.fail('bad_duration'); end if;
@@ -375,15 +422,18 @@ end $$;
 create or replace function public.join_event(event uuid) returns void language plpgsql security definer set search_path = '' as $$
 declare me uuid := app.uid(); e app.events; novice boolean := app.is_new(me);
 begin
+  perform app.passed(me);
   perform app.settle();
   select * into e from app.events x where x.id = join_event.event for update;   -- Sperre: der letzte Platz geht nur einmal weg
   if e.id is null or e.status not in ('open','on') or e.starts_at <= app.now() then perform app.fail('closed'); end if;
   if exists (select 1 from app.members m where m.event = e.id and m.person = me and m.left_at is null) then return; end if;
+  if app.shut_out(e.id, me) then perform app.fail('closed'); end if;
   if app.active(e.id) >= e.max_n then perform app.fail('full'); end if;
   if not novice and app.active(e.id) + app.held(e) >= e.max_n then perform app.fail('held'); end if;
   insert into app.members (event, person, joined_at, fresh) values (e.id, me, app.now(), novice)
     on conflict on constraint members_pkey do update set left_at = null, left_late = false, go = null, role = 'guest',
-      offered = false, joined_at = excluded.joined_at, fresh = excluded.fresh;
+      offered = false, moved_ok = true, joined_at = excluded.joined_at, fresh = excluded.fresh;
+  delete from app.waitlist w where w.event = e.id and w.person = me;
   delete from app.wishes w where w.person = me and w.category = e.category;
 end $$;
 
@@ -393,8 +443,9 @@ begin
   e := app.mine(event, me);
   if e.host = me then perform app.fail('host_cannot_leave'); end if;
   if e.status not in ('open','on') or e.starts_at <= app.now() then perform app.fail('closed'); end if;
-  update app.members m set left_at = app.now(), left_late = e.spontaneous or e.starts_at < app.now() + interval '24 hours',
+  update app.members m set left_at = app.now(), left_late = m.moved_ok and (e.spontaneous or e.starts_at < app.now() + interval '24 hours'),
     role = 'guest', offered = false where m.event = e.id and m.person = me;
+  perform app.fill(e.id);
   n := app.active(e.id);
   if n < 2 and e.status = 'on' then
     perform app.cancel(e.id, 'too_few');
@@ -521,7 +572,8 @@ begin
   update app.members m set seen_at = app.now(), pinged = false where m.event = e.id and m.person = me;
   return coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'who', p.name, 'mine', q.author = me, 'body', q.body,
       'relevant', q.relevant, 'at', q.at) order by q.id)
-    from (select * from app.messages m where m.event = e.id order by m.id desc limit 200) q join app.profiles p on p.id = q.author), '[]');
+    from (select * from app.messages m where m.event = e.id order by m.id desc limit 200) q join app.profiles p on p.id = q.author
+      where not exists (select 1 from app.blocks b where b.person = me and b.other = q.author)), '[]');
 end $$;
 
 create or replace function public.say(event uuid, body text, relevant boolean) returns void language plpgsql security definer set search_path = '' as $$
@@ -530,6 +582,7 @@ begin
   e := app.mine(event, me, coalesce(relevant, false));
   if e.purged or app.now() > (case when e.status = 'cancelled' then e.closed_at else e.ends_at end) + interval '48 hours' then perform app.fail('chat_closed'); end if;
   if char_length(trim(say.body)) not between 1 and 500 then perform app.fail('too_long'); end if;
+  if app.rude(say.body) then perform app.fail('rude'); end if;
   if (select count(*) from app.messages m where m.event = e.id and m.author = me and m.at > app.now() - interval '1 minute') >= 15 then perform app.fail('slow_down'); end if;
   if relevant and (select count(*) from app.messages m where m.event = e.id and m.relevant) >= 3 then perform app.fail('relevant_limit'); end if;
   insert into app.messages (event, author, body, relevant, at) values (e.id, me, trim(say.body), coalesce(say.relevant, false), app.now());
@@ -560,6 +613,7 @@ begin
   perform app.admin();
   return jsonb_build_object(
     'people', (select count(*) from app.profiles),
+    'feedback', coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'body', f.body, 'page', f.page, 'at', f.at, 'name', p.name) order by f.at desc) from app.feedback f left join app.profiles p on p.id = f.person where f.open), '[]'),
     'invites', coalesce((select jsonb_agg(i.code order by i.created_at desc) from app.invites i where i.used_at is null), '[]'),
     'reports', coalesce((select jsonb_agg(jsonb_build_object('id', r.id, 'reason', r.reason, 'at', r.at, 'person', p.name,
         'reporter', q.name, 'inviter', (select h.name from app.invites i join app.profiles h on h.id = i.created_by where i.used_by = p.id limit 1), 'category', e.category, 'starts', e.starts_at,
@@ -624,7 +678,7 @@ begin
   e := app.mine(event, me);
   if app.now() < e.ends_at or e.status not in ('on','done') then perform app.fail('closed'); end if;
   if again.person = me or (select count(*) from app.members m where m.event = e.id and m.left_at is null and m.present and m.person in (me, again.person)) < 2
-    or exists (select 1 from app.reports r where (r.reporter = me and r.person = again.person) or (r.reporter = again.person and r.person = me)) then
+    or app.apart(me, again.person) or exists (select 1 from app.reports r where (r.reporter = me and r.person = again.person) or (r.reporter = again.person and r.person = me)) then
     perform app.fail('not_found'); end if;
   insert into app.likes (person, other, at) values (me, again.person, app.now()) on conflict do nothing;
   if not was and app.mutual(me, again.person) then
@@ -642,7 +696,8 @@ begin
   while not boss and made < came / 2 and open < 3 loop
     insert into app.invites (code, created_by) values (app.new_code(), me); made := made + 1; open := open + 1;
   end loop;
-  return jsonb_build_object('admin', boss, 'met', app.met(me), 'to_go', 2 - came % 2,
+  return jsonb_build_object('admin', boss, 'met', app.met(me),
+    'blocked', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name) order by p.name) from app.blocks b join app.profiles p on p.id = b.other where b.person = me), '[]'), 'to_go', 2 - came % 2,
     'friends', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'avatar', p.avatar) order by p.name) from app.likes l join app.profiles p on p.id = l.other
       where l.person = me and p.banned_at is null and app.mutual(me, p.id)), '[]'),
     'codes', case when boss then '[]' else coalesce((select jsonb_agg(i.code order by i.created_at) from app.invites i where i.created_by = me and i.used_at is null), '[]') end);
@@ -669,6 +724,114 @@ begin
       update app.wishes x set told = true where x.person = w.person and x.category = w.category;
     end loop;
   end if;
+end $$;
+
+------------------------------------------------------------------ Regeln, Aendern, Warteliste, Blockieren, Rueckmeldung
+
+create or replace function public.accept_rules() returns jsonb language plpgsql security definer set search_path = '' as $$
+begin
+  update app.profiles p set rules_at = coalesce(p.rules_at, app.now()) where p.id = app.uid();
+  return public.me();
+end $$;
+create or replace function app.passed(me uuid) returns void language plpgsql stable as $$
+begin
+  if (select p.rules_at from app.profiles p where p.id = me) is null then perform app.fail('rules'); end if;
+end $$;
+
+-- Freie Plaetze an die Warteliste geben. Bis 48 Stunden vorher rueckt nach, wer Benachrichtigungen anhat (sonst erfaehrt man es nicht),
+-- und kann danach noch frei absagen;
+-- spaeter bekommen alle Wartenden einmal Bescheid und wer zuerst zusagt, ist dabei.
+create or replace function app.fill(ev uuid) returns void language plpgsql as $$
+declare e app.events; w app.waitlist; n int; novice boolean;
+begin
+  select * into e from app.events x where x.id = ev and x.status in ('open','on') and x.starts_at > app.now() for update skip locked;
+  if e.id is null then return; end if;
+  for w in select q.* from app.waitlist q join app.profiles p on p.id = q.person and p.banned_at is null where q.event = e.id order by q.at loop
+    n := app.active(e.id); novice := app.is_new(w.person);
+    exit when n >= e.max_n;
+    continue when (not novice and n + app.held(e) >= e.max_n) or app.shut_out(e.id, w.person);
+    if e.starts_at > app.now() + interval '48 hours' and exists (select 1 from app.push_subs s where s.person = w.person) then
+      insert into app.members (event, person, joined_at, fresh) values (e.id, w.person, app.now(), novice)
+        on conflict on constraint members_pkey do update set left_at = null, left_late = false, go = null, role = 'guest',
+          offered = false, moved_ok = true, joined_at = excluded.joined_at, fresh = excluded.fresh;
+      delete from app.waitlist q where q.event = e.id and q.person = w.person;
+      perform app.push(w.person, 'seat', e.id);
+    elsif not w.told then
+      perform app.push(w.person, 'spot', e.id);
+      update app.waitlist q set told = true where q.event = e.id and q.person = w.person;
+    end if;
+  end loop;
+  if app.active(e.id) >= e.max_n then update app.waitlist q set told = false where q.event = e.id and q.told; end if;
+end $$;
+
+create or replace function public.wait(event uuid, yes boolean) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := app.uid(); e app.events;
+begin
+  if not coalesce(yes, false) then delete from app.waitlist w where w.event = wait.event and w.person = me; return; end if;
+  perform app.passed(me);
+  select * into e from app.events x where x.id = wait.event for update;
+  if e.id is null or e.status not in ('open','on') or e.starts_at <= app.now() or app.shut_out(e.id, me) then perform app.fail('closed'); end if;
+  if exists (select 1 from app.members m where m.event = e.id and m.person = me and m.left_at is null) then return; end if;
+  insert into app.waitlist (event, person, at) values (e.id, me, app.now()) on conflict do nothing;
+  perform app.fill(e.id);
+end $$;
+
+create or replace function public.edit_event(event uuid, place text, starts timestamptz, minutes int, max_n int) returns void
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := app.uid(); e app.events; shifted boolean; changed boolean;
+begin
+  e := app.mine(event, me);
+  if e.host is distinct from me then perform app.fail('not_host'); end if;
+  if e.status not in ('open','on') or e.starts_at <= app.now() then perform app.fail('closed'); end if;
+  if minutes is null or minutes not between 30 and 720 then perform app.fail('bad_duration'); end if;
+  if place is null or char_length(trim(place)) not between 3 and 120 then perform app.fail('bad_place'); end if;
+  if app.rude(place) then perform app.fail('rude'); end if;
+  if max_n is null or max_n > 30 or max_n < e.min_n or max_n < app.active(e.id) then perform app.fail('bad_max'); end if;
+  shifted := starts is distinct from e.starts_at or e.ends_at <> starts + make_interval(mins => minutes);
+  changed := shifted or trim(place) <> e.place;
+  if starts is distinct from e.starts_at then
+    if starts is null or starts < app.now() + interval '59 minutes' then perform app.fail('too_soon'); end if;
+    if starts > app.now() + interval '60 days' then perform app.fail('too_far'); end if;
+  end if;
+  update app.events x set place = trim(edit_event.place), starts_at = starts, ends_at = starts + make_interval(mins => minutes), max_n = edit_event.max_n,
+    decide_at = case when starts = e.starts_at or e.status = 'on' then x.decide_at
+      else starts - case when starts < app.now() + interval '24 hours' then interval '30 minutes' else interval '2 hours' end end
+    where x.id = e.id;
+  if shifted then update app.members m set go = null, told = '{}' where m.event = e.id; end if;
+  if changed then
+    update app.members m set moved_ok = false where m.event = e.id and m.left_at is null and m.person <> me;
+    perform app.push(m.person, 'moved', e.id) from app.members m where m.event = e.id and m.left_at is null and m.person <> me;
+  end if;
+  perform app.fill(e.id);
+end $$;
+create or replace function public.move_ok(event uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := app.uid(); e app.events;
+begin
+  e := app.mine(event, me);
+  update app.members m set moved_ok = true where m.event = e.id and m.person = me;
+end $$;
+
+create or replace function public.block(person uuid, yes boolean) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := app.uid();
+begin
+  if not coalesce(yes, false) then delete from app.blocks b where b.person = me and b.other = block.person; return; end if;
+  if block.person = me or not exists (select 1 from app.members x join app.members y on y.event = x.event where x.person = me and y.person = block.person) then perform app.fail('not_found'); end if;
+  insert into app.blocks (person, other, at) values (me, block.person, app.now()) on conflict do nothing;
+  delete from app.likes l where (l.person = me and l.other = block.person) or (l.person = block.person and l.other = me);
+end $$;
+
+create or replace function public.feedback(body text, page text) returns void language plpgsql security definer set search_path = '' as $$
+declare me uuid := app.uid();
+begin
+  if body is null or char_length(trim(body)) not between 3 and 1000 then perform app.fail('too_long'); end if;
+  if (select count(*) from app.feedback f where f.person = me and f.at > app.now() - interval '1 day') >= 20 then perform app.fail('slow_down'); end if;
+  insert into app.feedback (person, body, page, at) values (me, trim(feedback.body), left(coalesce(feedback.page, ''), 200), app.now());
+  perform app.push(p.id, 'feedback', null) from app.profiles p where p.admin and p.id <> me;
+end $$;
+create or replace function public.admin_feedback_done(id bigint) returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform app.admin();
+  update app.feedback f set open = false where f.id = admin_feedback_done.id;
 end $$;
 
 -- Einziger Aufruf ohne Konto: Wer einen offenen Einladungscode hat, sieht was ansteht, ohne Namen und Adressen.
@@ -733,7 +896,7 @@ begin
         when exists (select 1 from app.members m where m.event = new.round_of and m.person = p.id and m.left_at is null) then 'round'
         when app.mutual(p.id, new.host) then 'friend'
         when new.category = any(p.interests) or exists (select 1 from app.wishes w where w.person = p.id and w.category = new.category) then 'new' end what
-      from app.profiles p) q where q.what is not null;
+      from app.profiles p) q where q.what is not null and not app.apart(q.id, new.host);
   elsif new.status is distinct from old.status then
     if new.status in ('on','cancelled') then
       perform app.push(m.person, new.status, new.id) from app.members m where m.event = new.id and m.left_at is null
@@ -750,6 +913,7 @@ create or replace function app.on_message() returns trigger language plpgsql as 
 declare m app.members;
 begin
   for m in select * from app.members x where x.event = new.event and x.left_at is null and x.person <> new.author
+      and not exists (select 1 from app.blocks b where b.person = x.person and b.other = new.author)
       and (x.seen_at is null or x.seen_at < app.now() - interval '15 seconds') and (new.relevant or not x.pinged) loop
     if app.push(m.person, case when new.relevant then 'relevant' else 'chat' end, new.event) then
       update app.members x set pinged = true where x.event = m.event and x.person = m.person;
@@ -817,7 +981,7 @@ revoke all on all tables in schema app from public, anon, authenticated;
 revoke execute on all functions in schema app from public, anon, authenticated;
 do $$ declare f text; begin
   for f in select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public' and p.proname in ('me','join_app','update_me','set_avatar','delete_me','feed','event_detail','create_event','join_event',
+    where n.nspname = 'public' and p.proname in ('me','join_app','update_me','set_avatar','accept_rules','wait','edit_event','move_ok','block','feedback','admin_feedback_done','delete_me','feed','event_detail','create_event','join_event',
       'leave_event','cancel_event','answer','offer_cohost','answer_cohost','door','checkin','confirm_present','object','vouch','chat','say',
       'report','end_round','again','circle','wishes','wish','push_key','push_on','push_off','admin_overview','admin_invite','admin_close') loop
     execute 'revoke execute on function ' || f || ' from public, anon';

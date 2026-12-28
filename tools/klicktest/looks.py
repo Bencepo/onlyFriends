@@ -13,7 +13,7 @@ try:
    g.route('**/rpc/preview',lambda r:r.fulfill(status=200,content_type='application/json',body=PV))
    g.goto('http://localhost:8200/#i-ABCD-EFGH');g.wait_for_selector('#em');snap()
    g.goto('http://localhost:8124/?demo');g.wait_for_selector('.ev',timeout=60000);g.evaluate("document.querySelector('#demo').style.display='none'");snap()
-   g.click('.ev:has-text("Spieleabend")');g.wait_for_selector('.hero');g.evaluate("document.querySelector('#demo').style.display='none'");snap();g.click('#tabs >> text=Profil');g.wait_for_selector('.ava.me');g.evaluate("document.querySelector('#demo').style.display='none'");snap();g.goto('http://localhost:8124/?demo#rules');g.wait_for_selector('.steps',timeout=60000);g.evaluate("document.querySelector('#demo').style.display='none'");g.click('text=Verstanden');snap()
+   g.click('.ev:has-text("Spieleabend")');g.wait_for_selector('.hero');g.evaluate("document.querySelector('#demo').style.display='none'");snap();g.click('#tabs >> text=Profil');g.wait_for_selector('.ava.me');g.evaluate("document.querySelector('#demo').style.display='none'");snap();g.goto('http://localhost:8124/?demo#rules');g.wait_for_selector('.list6',timeout=60000);g.evaluate("document.querySelector('#demo').style.display='none'");g.wait_for_selector('.list6');snap()
 finally:s.kill();f.kill()
 W=Image.new('RGB',(395*5,850*5),'#888')
 for i,x in enumerate(I): W.paste(x,((i//5)*395,(i%5)*850))

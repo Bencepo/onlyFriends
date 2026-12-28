@@ -24,7 +24,7 @@ export async function start() {
   const add = async (name, interests, district, past, admin) => {
     const { id } = (await db.query(`insert into auth.users (email) values ($1) returning id`, [name.toLowerCase() + '@example.org'])).rows[0];
     const code = admin ? 'START' : await call(people[0].id, 'admin_invite');
-    await call(id, 'join_app', { code, name, interests, district, adult: true });
+    await call(id, 'join_app', { code, name, interests, district, adult: true }); await call(id, 'accept_rules');
     people.push({ id, name, admin });
     for (let i = 0; i < past.length; i++) await db.query(`with e as (insert into app.events (host, category, district, place, starts_at, ends_at, decide_at, min_n, max_n, spontaneous, status, purged)
       values (null, 'walk', 'list', '', now() - interval '60 days', now() - interval '59 days', now() - interval '60 days', 3, 6, false, 'done', true) returning id)

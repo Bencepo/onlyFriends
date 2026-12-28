@@ -30,6 +30,7 @@ App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die
 | `js/art.js` | erzeugt von `tools/bilder/app-art.py`, nicht von Hand ändern |
 | `js/avatar.js` | Avatar-Baukasten |
 | `js/api.js`, `js/demo.js` | Server und Demo |
+| `js/links.js` | Kartenlink und Kalenderdatei |
 
 ## So wird gearbeitet
 1. `npm install`, ändern, dann `npm run version-stamp` (Fingerabdruck gegen alten Browser-Cache) und `npm test`.
@@ -44,19 +45,15 @@ App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die
 - Bei größeren Änderungen am Aussehen zuerst Entwürfe zeigen.
 
 ## Was es schon gibt
-Einladung per Code oder Link mit Vorschau, Regeln mit Test, Treffen anlegen (auch spontan und als feste Runde), Zusage, Entscheidung bei zu wenig Leuten, Chat bis 48 Stunden danach, Check-in per QR oder Code, Einspruch, Co-Host, Melden und Sperren, „Gern wieder“ (nur beidseitig sichtbar), Wünsche („Worauf hast du Lust?“), Plätze für Neue, eigene Einladungen, Benachrichtigungen, Avatare mit verdienbaren Extras, fünf Looks, Deutsch und Englisch.
+Einladung per Code oder Link mit Vorschau, Regeln (eine Seite) mit Test vor der ersten Zusage oder dem ersten eigenen Treffen, Treffen anlegen (auch spontan und als feste Runde) und bearbeiten (alle dürfen danach frei absagen), Warteliste, Karten- und Kalenderlink, Blockieren, Wortfilter, Rückmeldung in der App (landet in der Verwaltung), Zusage, Entscheidung bei zu wenig Leuten, Chat bis 48 Stunden danach, Check-in per QR oder Code, Einspruch, Co-Host, Melden und Sperren, „Gern wieder“ (nur beidseitig sichtbar), Wünsche („Worauf hast du Lust?“), Plätze für Neue, eigene Einladungen, Benachrichtigungen, Avatare mit verdienbaren Extras, fünf Looks, Deutsch und Englisch.
 
 ## Stand des Tests
-Acht Freunde sind seit dem 27.12. eingeladen. Bisher ist nur Bens Profil fertig. Ein weiteres Konto wurde am 27.12. angelegt, hat aber Regeln, Test und Profil nie abgeschlossen. Vor dem ersten sichtbaren Treffen liegen rund 14 Bildschirme.
+Acht Freunde sind seit dem 27.12. eingeladen. Bisher ist nur Bens Profil fertig. Seit dem Umbau liegen zwischen Link und erstem sichtbaren Treffen nur noch Konto und eine Profilseite.
 
 ## Nächste Schritte
-1. **Einstieg verkürzen:** Treffen vor den Regeln ansehen können, Regeln auf weniger Bildschirme, Test erst vor der ersten Zusage. Der Test selbst bleibt.
-2. **Passwort vergessen:** fehlt komplett. Braucht einen Mailversand (Supabase verschickt ohne eigenen Dienst nur sehr begrenzt).
-3. **Treffen bearbeiten:** Host kann Zeit und Ort nicht ändern, nur absagen. Bei Änderung alle benachrichtigen.
-4. **Ort in Karten öffnen, Termin in den Kalender.**
-5. **Warteliste** bei vollen Treffen.
-6. **Personen blockieren** und **Chatfilter** (auch Pflicht für den App Store).
-7. **Rückmeldung geben** direkt in der App, damit Tester Fehler ohne WhatsApp melden.
-8. Nutzungsbedingungen und Datenschutz als Entwurf, danach native Benachrichtigungen (brauchen das Apple-Konto).
+1. **Einspielen:** Der Zweig `einstieg-und-warteliste` ist fertig getestet, aber noch nicht live. Reihenfolge: `migrations/2026-12-28-einstieg-warteliste-blockieren.sql` einspielen (Supabase fragt Ben um Bestätigung), Edge Function `push` neu bereitstellen (`verify_jwt` bleibt aus, sie prüft den Kopf `x-hook`), dann Zweig nach `main`. Danach diesen Punkt löschen.
+2. **Passwort vergessen einschalten:** Die Oberfläche ist fertig. Es fehlt ein Mailversand in Supabase (eigener SMTP-Zugang, trägt Ben selbst ein) und in der Mailvorlage „Reset password“ der Code `{{ .Token }}` statt des Links. Danach `MAIL = true` in `js/config.js`. Bis dahin zeigt die Seite die Kontaktadresse.
+3. Nutzungsbedingungen und Datenschutz als Entwurf, danach native Benachrichtigungen (brauchen das Apple-Konto).
+4. Kalenderdatei auf einem echten iPhone prüfen (`js/links.js`).
 
 Offen bei Ben: Apple-Entwicklerkonto, Domains formerstrangers.de und .app, Markenprüfung wegen der deutschen Marke „Friends of Strangers“.

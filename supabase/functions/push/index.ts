@@ -25,6 +25,10 @@ const TEXT: Record<string, [string, string]> = {
   friend: ['{n} plant ein Treffen: {t}.', '{n} is planning a meetup: {t}.'], again: ['Du und {n}: Beide gern wieder.', 'You and {n} would both like to meet again.'],
   after: ['Schön, dass du da warst. Wen möchtest du wiedersehen?', 'Glad you were there. Who would you like to meet again?'],
   wish: ['Drei Leute haben Lust darauf. Wer macht den Anfang?', 'Three people are up for this. Who gets it started?'],
+  moved: ['Zeit oder Ort geändert: {t}. Passt das noch?', 'Time or place changed: {t}. Does it still work?'],
+  seat: ['Du bist nachgerückt: {t}. Passt es nicht mehr, sag jetzt frei ab.', 'You got a seat: {t}. If it no longer works, cancel freely now.'],
+  spot: ['Ein Platz ist frei geworden. Wer zuerst zusagt, ist dabei.', 'A seat just opened up. First to say yes gets it.'],
+  feedback: ['Neue Rückmeldung in der Verwaltung.', 'New feedback in the admin area.'],
   report: ['Neue Meldung in der Verwaltung.', 'New report in the admin area.'],
 };
 
@@ -44,8 +48,8 @@ async function send(k: any, s: any, r: any) {
   const payload = JSON.stringify({
     title: CATS[r.kind === 'wish' ? r.name : r.category]?.[l] ?? 'Former Strangers',
     body: TEXT[r.kind][l].replace('{n}', r.name ?? '').replace('{t}', t ?? ''),
-    url: r.kind === 'wish' ? '#new-' + r.name : r.kind === 'report' ? '#admin' : !r.event ? '#profile' : (['chat', 'relevant'].includes(r.kind) ? '#c-' : '#e-') + r.event,
-    tag: `${r.kind}-${r.event ?? ''}-${['joined', 'left', 'again', 'wish'].includes(r.kind) ? r.id : ''}`,
+    url: r.kind === 'wish' ? '#new-' + r.name : ['report', 'feedback'].includes(r.kind) ? '#admin' : !r.event ? '#profile' : (['chat', 'relevant'].includes(r.kind) ? '#c-' : '#e-') + r.event,
+    tag: `${r.kind}-${r.event ?? ''}-${['joined', 'left', 'again', 'wish', 'feedback', 'moved'].includes(r.kind) ? r.id : ''}`,
   });
   const q = webpush.generateRequestDetails({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload,
     { TTL: 21600, urgency: 'high', vapidDetails: { subject: APP, publicKey: k.public_key, privateKey: k.private_key } });
