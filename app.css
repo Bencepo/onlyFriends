@@ -97,7 +97,7 @@ textarea{resize:vertical;min-height:84px}
 #vid{width:100%;border-radius:16px;background:#000;aspect-ratio:1;object-fit:cover}
 dialog{border:0;border-radius:24px;padding:24px;width:min(430px,calc(100vw - 32px));background:var(--bg);color:var(--ink);max-height:88vh;overflow:auto}
 dialog::backdrop{background:#0c0a12b3}dialog .stack{gap:16px}
-#toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:700;max-width:calc(100vw - 32px);width:max-content;opacity:0;pointer-events:none;transition:opacity .2s;z-index:5}#toast.on{opacity:1}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));text-align:center;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:700;max-width:calc(100vw - 32px);width:max-content;opacity:0;pointer-events:none;transition:opacity .2s;z-index:5}#toast.on{opacity:1}
 .boot{min-height:60vh;display:grid;place-content:center;justify-items:center;text-align:center;gap:12px}
 .codes{display:flex;flex-wrap:wrap;gap:8px}.codes{display:grid}.codes button:not(.btn){font:400 17px var(--head),Impact,sans-serif;background:var(--card);border-radius:12px;padding:0 14px;min-height:46px;letter-spacing:.04em}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -184,3 +184,5 @@ div.f{display:grid;gap:9px}
 .facts span,.nm b,.box p,.none p{overflow-wrap:anywhere}
 /* Ladebalken unter der Statusleiste */
 .laedt:before{content:"";position:fixed;z-index:8;top:env(safe-area-inset-top);left:0;height:5px;width:40%;border-radius:9px;background:var(--main);animation:laedt 1s ease-in-out infinite alternate}@keyframes laedt{to{left:60%}}
+.netz{background:var(--card);border:2px dashed var(--line);border-radius:99px;padding:8px 18px;margin:0 0 14px;text-align:center;font-size:15px;font-weight:700}
+:root:has(.send,.av-save) #toast{bottom:calc(164px + env(safe-area-inset-bottom))}:root:has(#tabs[hidden]) #toast{bottom:calc(20px + env(safe-area-inset-bottom))}

@@ -32,11 +32,12 @@ App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die
 | `js/api.js`, `js/demo.js` | Server und Demo |
 | `js/links.js` | Kartenlink und Kalenderdatei |
 | `js/when.js` | Auswahl von Datum und Uhrzeit |
+| `js/offline.js`, `sw.js` | eigene Treffen und App ohne Netz |
 
 ## So wird gearbeitet
 1. `npm install`, ändern, dann `npm run version-stamp` (Fingerabdruck gegen alten Browser-Cache) und `npm test`.
 2. Belastung prüfen: `node tools/belastung/last.mjs` (Datenbank mit bis zu 1.000 Leuten), `python3 tools/belastung/affe.py` (zufälliges Tippen), `python3 tools/belastung/faelle.py` (Funkloch, letzter Platz, lange Texte).
-3. Oberfläche prüfen: `python3 tools/klicktest/ui.py`, dazu `looks.py`, `avatar.py`, `rest.py`, `srv.py`, `push.py`. Bilder landen in `/tmp/fs`. Braucht Python mit Playwright und Pillow. Danach die Bilder wirklich ansehen, auch Dunkelmodus und 320 px Breite.
+3. Oberfläche prüfen: `python3 tools/klicktest/ui.py`, dazu `looks.py`, `avatar.py`, `rest.py`, `srv.py`, `push.py`, `offline.py`. Bilder landen in `/tmp/fs`. Braucht Python mit Playwright und Pillow. Danach die Bilder wirklich ansehen, auch Dunkelmodus und 320 px Breite.
 4. Datenbank-Änderung: zuerst in `schema.txt` und `supabase-setup.sql` samt Test, dann als Migration live, dann erst die App pushen. Neue Funktionen in `app` für `public, anon, authenticated` sperren, neue in `public` nur für `authenticated` freigeben (Liste am Ende von `schema.txt`).
 5. Bilder und Icons neu erzeugen: `python3 tools/bilder/app-art.py`.
 
@@ -53,6 +54,7 @@ Einladung per Code oder Link mit Vorschau, Regeln (eine Seite) mit Test vor der 
 Acht Freunde sind seit dem 27.12. eingeladen. Bisher ist nur Bens Profil fertig. Seit dem Umbau liegen zwischen Link und erstem sichtbaren Treffen nur noch Konto und eine Profilseite.
 
 ## Nächste Schritte
+0. **Noch einspielen:** `migrations/2026-12-28-chat-nur-neue.sql` (Supabase fragt Ben um Bestätigung). Die App läuft auch ohne, lädt dann aber den ganzen Chat alle 5 Sekunden.
 1. **Maildienst vor dem öffentlichen Start:** „Passwort vergessen“ schickt einen Code über Bens Gmail-Konto (SMTP in Supabase, höchstens 30 Mails pro Stunde, Spam-Gefahr). Später auf einen Maildienst mit eigener Domain wechseln.
 2. Nutzungsbedingungen und Datenschutz als Entwurf, danach native Benachrichtigungen (brauchen das Apple-Konto).
 3. Kalenderdatei auf einem echten iPhone prüfen (`js/links.js`).

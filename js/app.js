@@ -3,6 +3,7 @@ import { LOOKS, look, setLook, fig, figOf, head, scene, duo, apart } from './loo
 import { FIGUREN, FARBEN, KOPF, GESICHT, HALS, PFOTE, HINTEN, lies, avatar, zufall } from './avatar.js';
 import { pushState, pushOn, pushOff, pushSync, onOpen } from './push.js';
 import { CONTACT, BASE, NATIVE, MAIL } from './config.js';
+import { merker, stand, appMerken } from './offline.js';
 import { picker, tap } from './when.js';
 import { mapUrl, googleCal, ics } from './links.js';
 const $ = s => document.querySelector(s), main = $('#main');
@@ -80,7 +81,7 @@ async function previewBox() {
   return seen.l.length ? `<div class="stack"><h3>${t('preview_h')}</h3>${seen.l.map(e => `<div class="ev ${tone(e.category)}"><div class="top"><h3>${esc(cat(e.category))}</h3>${badge(e.category)}</div><p class="meta">${esc(when(e.starts))}, ${esc(DISTRICTS[e.district])}</p>${crew(e)}<p class="meta" style="margin-bottom:0">${esc(t(e.n === 1 ? 'wait_1' : 'wait', e))}</p></div>`).join('')}</div>` : '';
 }
 async function wishBox() {
-  const l = await api.rpc('wishes'), by = Object.fromEntries(l.map(w => [w.category, w])), go = l.filter(w => w.n >= 3);
+  const l = await api.rpc('wishes').catch(e => { if (e.code === 'offline' && stand()) return null; throw e; }); if (!l) return ''; const by = Object.fromEntries(l.map(w => [w.category, w])), go = l.filter(w => w.n >= 3);
   return `<div class="stack" style="margin-top:28px"><h2 style="text-align:center">${t('wish_h')}</h2>${go.map(w => `<div class="box hot"><p><b>${esc(t('wish_go', { n: w.n, c: cat(w.category) }))}</b></p><a class="btn small" style="text-decoration:none;justify-self:start" href="#new-${esc(w.category)}">${t('wish_btn')}</a></div>`).join('')}<p class="soft" style="text-align:center">${t('wish_p')}</p>
   <div class="chips" style="justify-content:center">${Object.keys(CATS).map(k => `<button class="wish ${by[k]?.mine ? 'on' : ''}" aria-pressed="${!!by[k]?.mine}" data-do="wish" data-c="${k}" data-v="${by[k]?.mine ? '' : 1}">${icon(k)}${esc(cat(k))}${by[k] ? `<b>${by[k].n}</b>` : ''}</button>`).join('')}</div></div>`;
 }
@@ -181,7 +182,7 @@ const views = {
     <label class="f">${t('c_place')}<input id="n-p" name="place" value="${esc(e.place)}" required minlength="3" maxlength="120"></label><label class="f">${t('c_max')}<input id="n-max" name="max_n" type="number" inputmode="numeric" min="${Math.max(e.min, e.n)}" max="30" value="${e.max}" required></label><button class="btn">${t('save')}</button></form>`;
   },
   async chat(id) {
-    const [e, l] = await Promise.all([api.rpc('event_detail', { event: id }), api.rpc('chat', { event: id })]); view.e = e; greet(e);
+    const [e, l] = await Promise.all([api.rpc('event_detail', { event: id }), verlauf(id)]); view.e = e; greet(e);
     const lead = e.me?.role !== 'guest', over = (e.status === 'cancelled' ? false : api.now() > ms(e.ends) + 1728e5);
     return `${backTo('e-' + id)}<h1>${esc(cat(e.category))}</h1><p class="soft">${t(e.purged || over ? 'chat_gone' : 'chat_note')}</p>
     <div class="chat" id="chat" aria-live="polite">${l.map(m => `<div class="msg ${m.relevant ? 'rel' : m.mine ? 'me' : ''}"><b>${m.mine && !m.relevant ? '' : esc(m.who) + ' · '}${time(m.at)}</b>${esc(m.body)}</div>`).join('') || (e.purged ? '' : `<p class="soft">${t('chat_empty')}</p>`)}</div>
@@ -219,6 +220,18 @@ const views = {
     <div class="stack"><h2>${t('fb_h')}</h2>${a.feedback.map(f => `<div class="box"><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(f.body)}</p><p class="soft">${esc(f.name ?? '')}, ${esc(day(f.at))}, ${time(f.at)}<br>${esc(f.page)}</p><button class="link" style="justify-self:start" data-do="fbDone" data-n="${esc(f.id)}">${t('fb_done')}</button></div>`).join('') || `<p class="soft">${t('fb_none')}</p>`}<h2>${t('reports')}</h2>${a.reports.map(r => `<div class="box"><h3>${esc(r.person)}: ${t('r_' + r.reason)}</h3><p class="soft">${esc(cat(r.category))}, ${esc(day(r.starts))}${r.reporter ? ', ' + esc(t('by', { name: r.reporter })) : ''}${r.inviter ? ', ' + esc(t('invited_by', { name: r.inviter })) : ''}</p>${r.messages.length ? r.messages.map(m => `<p class="msg" style="background:var(--bg)">${esc(m)}</p>`).join('') : `<p>${t('no_msgs')}</p>`}<div class="row"><button class="btn small" data-do="ban" data-r="${esc(r.id)}">${t('ban')}</button><button class="btn alt small" style="background:var(--bg)" data-do="dismiss" data-r="${esc(r.id)}">${t('dismiss')}</button></div></div>`).join('') || `<p class="soft">${t('no_reports')}</p>`}</div></div>`;
   },
 };
+// Beim Nachladen nur neue Nachrichten holen
+let gelesen = { id: '', l: [] }, nurNeue = true;
+async function verlauf(id) {
+  const weiter = nurNeue && leise && gelesen.id === id && gelesen.l.length;
+  try {
+    const l = await api.rpc('chat', weiter ? { event: id, since: gelesen.l.at(-1).id } : { event: id });
+    return (gelesen = { id, l: weiter ? [...gelesen.l.filter(m => !l.some(n => n.id === m.id)), ...l].slice(-200) : l }).l;
+  } catch (e) {
+    // Datenbank kennt "since" noch nicht: wie bisher alles holen
+    if (!weiter || !/chat/.test(e.code)) throw e; nurNeue = false; return api.rpc('chat', { event: id });
+  }
+}
 const greet = e => { if (e.welcome) setTimeout(() => open(`<h2>${esc(e.host?.name)}</h2><p>${esc(e.welcome)}</p><button class="btn wide" data-do="shut">${t('close')}</button>`)); };
 const view = { name: '', id: null, e: null };
 // Sitzung abgelaufen: zur Anmeldung, nicht zur Registrierung; die Adresse bleibt stehen
@@ -247,6 +260,7 @@ async function render(fresh = true) {
   catch (e) { if (run !== runId) return; if (e.code === 'no_login') { raus(); return render(); } if (e.code === 'banned') { me = await api.rpc('me').catch(() => null); return render(); }
     if (!fresh) return; fail(e); if (['event', 'chat'].includes(name) && e.code !== 'offline') { location.hash = name === 'chat' && e.code === 'not_member' ? 'e-' + id : 'feed'; return; } html = `<div class="none retry">${apart()}<p>${t(has('e_' + e.code) ? 'e_' + e.code : 'e_')}</p><button class="btn" data-do="again2">${t('retry')}</button></div>`; }
   if (run !== runId) return;
+  if (stand() && ['feed', 'mine', 'event'].includes(name)) html = `<p class="netz" role="status">${esc(t(name === 'feed' ? 'offline_feed' : 'offline_own', { t: when(stand()) }))}</p>` + html;
   const moved = view.name !== name || view.id !== id; view.name = name; view.id = id;
   if (fresh || moved || html !== last) {
     // Beim stillen Nachladen Eingaben nicht verlieren
@@ -388,7 +402,7 @@ addEventListener('change', ev => { const x = ev.target;
   if (x.id === 'd-time' && x.value) { api.skipTo(+x.value); run(async () => { me = await api.rpc('me'); }).then(feiern); }
   if (x.id === 'n-min' && +x.value > +$('#n-max').value) $('#n-max').value = x.value; });
 addEventListener('input', ev => { if (ev.target.closest?.('form[data-form=create]')) merken(); });
-addEventListener('online', () => { if (api) render(!!$('.retry')); });
+addEventListener('online', () => { if (api) render(!!$('.retry, .netz')); });
 const sync = () => { if (api && !api.demo && me && !me.banned) pushSync(api, lang).catch(console.error); };
 async function pending() {
   const i = location.hash.match(/^#i-([\w-]{4,20})$/); if (i) { if (!me) { invite = i[1]; try { sessionStorage.setItem('of-inv', invite); } catch {} } history.replaceState(null, '', '#feed'); }
@@ -398,10 +412,10 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ap
 
 try {
   const slow = setTimeout(() => { if ($('#boot')) $('#boot').textContent = t('d_load'); }, 600);
-  ({ api } = await import('./api.js')); clearTimeout(slow);
+  ({ api } = await import('./api.js')); clearTimeout(slow); if (!api.demo) merker(api);
   for (const k of ['rpc', 'login', 'signup', 'forgot', 'reset']) { const f = api[k]; if (f) api[k] = (...a) => leise ? f(...a) : laden(f(...a)); }
   if (api.loggedIn()) me = await api.rpc('me').catch(e => { if (e.code !== 'no_login') throw e; authMode = 'login'; toast(t('e_no_login')); return null; });
   try { invite = sessionStorage.getItem('of-inv') || ''; } catch {}
-  await pending(); await render(); sync(); feiern(!api.demo);
+  await pending(); await render(); sync(); feiern(!api.demo); if (!api.demo && !NATIVE && !stand()) appMerken().catch(console.error);
   onOpen(u => { if (location.hash === u) render(); else location.hash = u; });
 } catch (e) { console.error(e); if ($('#boot')) $('#boot').textContent = t(e.code === 'offline' ? 'e_offline' : 'e_'); }

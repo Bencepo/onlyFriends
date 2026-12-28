@@ -565,14 +565,15 @@ end $$;
 
 ------------------------------------------------------------------ Chat und Meldungen
 
-create or replace function public.chat(event uuid) returns jsonb language plpgsql security definer set search_path = '' as $$
+-- since = letzte bekannte Nachricht: beim Nachladen kommen nur neuere
+create or replace function public.chat(event uuid, since bigint default 0) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare me uuid := app.uid(); e app.events;
 begin
   e := app.mine(event, me);
   update app.members m set seen_at = app.now(), pinged = false where m.event = e.id and m.person = me;
   return coalesce((select jsonb_agg(jsonb_build_object('id', q.id, 'who', p.name, 'mine', q.author = me, 'body', q.body,
       'relevant', q.relevant, 'at', q.at) order by q.id)
-    from (select * from app.messages m where m.event = e.id order by m.id desc limit 200) q join app.profiles p on p.id = q.author
+    from (select * from app.messages m where m.event = e.id and m.id > coalesce(since, 0) order by m.id desc limit 200) q join app.profiles p on p.id = q.author
       where not exists (select 1 from app.blocks b where b.person = me and b.other = q.author)), '[]');
 end $$;
 

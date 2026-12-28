@@ -59,7 +59,7 @@ try:
   step('Reiter gewechselt, zurück zum Formular',nav)
   # Langsames Netz
   def slow():
-   c2.route('**/rpc/**',lambda r:(time.sleep(2),r.continue_()));t=time.time();x.click('#tabs >> text=Meine');x.wait_for_timeout(500);still=x.inner_text('main h1');act=x.locator('#tabs [aria-current]').inner_text();lb=x.evaluate("document.body.classList.contains('laedt')");x.screenshot(path=D+'laedt.png');x.wait_for_selector('h1:has-text("Meine")');r=('nach 0,5 s noch',still,'| Reiter',act,'| fertig nach',round(time.time()-t,1),'s | Ladeanzeige:',lb);c2.unroute('**/rpc/**');return r
+   x.evaluate("window._f=fetch;window.fetch=async(...a)=>{await new Promise(r=>setTimeout(r,2000));return _f(...a)}");t=time.time();x.click('#tabs >> text=Meine');x.wait_for_timeout(500);still=x.inner_text('main h1');act=x.locator('#tabs [aria-current]').inner_text();lb=x.evaluate("document.body.classList.contains('laedt')");x.screenshot(path=D+'laedt.png');x.wait_for_selector('h1:has-text("Meine")');r=('nach 0,5 s noch',still,'| Reiter',act,'| fertig nach',round(time.time()-t,1),'s | Ladeanzeige:',lb);x.evaluate('window.fetch=_f');return r
   step('2 s langsames Netz',slow)
   def bleibt():
    x.wait_for_timeout(600);return 'Balken weg:',not x.evaluate("document.body.classList.contains('laedt')")
