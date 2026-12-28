@@ -5,6 +5,6 @@ export const CONTACT = 'bencepo.addons@gmail.com';             // Kontakt fuer F
 // Oeffentliche Adresse. Bei einem Umzug nur hier, in index.html (og:image) und in supabase/functions/push (APP) aendern.
 export const WEB = 'https://bencepo.github.io/onlyFriends/';
 // true, sobald in Supabase ein eigener Mailversand (SMTP) eingerichtet ist. Vorher zeigt „Passwort vergessen“ die Kontaktadresse.
-export const MAIL = false;
+export const MAIL = true;
 export const NATIVE = location.protocol === 'capacitor:';
 export const BASE = NATIVE ? WEB : location.href.split(/[?#]/)[0];

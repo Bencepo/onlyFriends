@@ -45,13 +45,13 @@ App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die
 - Bei größeren Änderungen am Aussehen zuerst Entwürfe zeigen.
 
 ## Was es schon gibt
-Einladung per Code oder Link mit Vorschau, Regeln (eine Seite) mit Test vor der ersten Zusage oder dem ersten eigenen Treffen, Treffen anlegen (auch spontan und als feste Runde) und bearbeiten (alle dürfen danach frei absagen), Warteliste, Karten- und Kalenderlink, Blockieren, Wortfilter, Rückmeldung in der App (landet in der Verwaltung), Zusage, Entscheidung bei zu wenig Leuten, Chat bis 48 Stunden danach, Check-in per QR oder Code, Einspruch, Co-Host, Melden und Sperren, „Gern wieder“ (nur beidseitig sichtbar), Wünsche („Worauf hast du Lust?“), Plätze für Neue, eigene Einladungen, Benachrichtigungen, Avatare mit verdienbaren Extras, fünf Looks, Deutsch und Englisch.
+Einladung per Code oder Link mit Vorschau, Regeln (eine Seite) mit Test vor der ersten Zusage oder dem ersten eigenen Treffen, Treffen anlegen (auch spontan und als feste Runde) und bearbeiten (alle dürfen danach frei absagen), Warteliste, Karten- und Kalenderlink, Blockieren, Wortfilter, Passwort vergessen (Code per Mail, `MAIL` in `js/config.js`), Rückmeldung in der App (landet in der Verwaltung), Zusage, Entscheidung bei zu wenig Leuten, Chat bis 48 Stunden danach, Check-in per QR oder Code, Einspruch, Co-Host, Melden und Sperren, „Gern wieder“ (nur beidseitig sichtbar), Wünsche („Worauf hast du Lust?“), Plätze für Neue, eigene Einladungen, Benachrichtigungen, Avatare mit verdienbaren Extras, fünf Looks, Deutsch und Englisch.
 
 ## Stand des Tests
 Acht Freunde sind seit dem 27.12. eingeladen. Bisher ist nur Bens Profil fertig. Seit dem Umbau liegen zwischen Link und erstem sichtbaren Treffen nur noch Konto und eine Profilseite.
 
 ## Nächste Schritte
-1. **Passwort vergessen einschalten:** Die Oberfläche ist fertig. Es fehlt ein Mailversand in Supabase (eigener SMTP-Zugang, trägt Ben selbst ein) und in der Mailvorlage „Reset password“ der Code `{{ .Token }}` statt des Links. Danach `MAIL = true` in `js/config.js`. Bis dahin zeigt die Seite die Kontaktadresse.
+1. **Maildienst vor dem öffentlichen Start:** „Passwort vergessen“ schickt einen Code über Bens Gmail-Konto (SMTP in Supabase, höchstens 30 Mails pro Stunde, Spam-Gefahr). Später auf einen Maildienst mit eigener Domain wechseln.
 2. Nutzungsbedingungen und Datenschutz als Entwurf, danach native Benachrichtigungen (brauchen das Apple-Konto).
 3. Kalenderdatei auf einem echten iPhone prüfen (`js/links.js`).
 
