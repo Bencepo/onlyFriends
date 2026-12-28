@@ -3,6 +3,7 @@ import { LOOKS, look, setLook, fig, figOf, head, scene, duo, apart } from './loo
 import { FIGUREN, FARBEN, KOPF, GESICHT, TATTOO, lies, avatar, zufall } from './avatar.js';
 import { pushState, pushOn, pushOff, pushSync, onOpen } from './push.js';
 import { CONTACT, BASE, NATIVE, MAIL } from './config.js';
+import { picker, tap } from './when.js';
 import { mapUrl, googleCal, ics } from './links.js';
 const $ = s => document.querySelector(s), main = $('#main');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -129,9 +130,8 @@ const views = {
     ${up.length ? `<h2 class="group">${t('upcoming')}</h2><div class="list">${up.map(card).join('')}</div>` : ''}${old.length ? `<h2 class="group">${t('past')}</h2><div class="list">${old.map(card).join('')}</div>` : ''}`;
   },
   async new(c) {
-    const d = new Date(api.now() + 864e5 * 2); d.setHours(19, 0, 0, 0); const v = local(d);
     return `<form data-form="create" style="max-width:640px;margin:auto"><h1>${t('create')}</h1><fieldset><legend>${t('c_what')}</legend>${catChips('radio', 'category', [c || 'food'])}</fieldset>
-    <label class="f">${t('c_when')}<input id="n-s" name="starts" type="datetime-local" value="${v}" required></label><label class="f">${t('c_long')}<select id="n-l" name="minutes">${[60, 90, 120, 180, 240, 360].map(m => `<option value="${m}" ${m === 120 ? 'selected' : ''}>${t('hours', { n: (m / 60).toLocaleString(lang) })}</option>`).join('')}</select></label><p id="spont" class="pill y" style="justify-self:start" hidden>${t('c_spont')}</p>
+    ${picker('', api.now())}<label class="f">${t('c_long')}<select id="n-l" name="minutes">${[60, 90, 120, 180, 240, 360].map(m => `<option value="${m}" ${m === 120 ? 'selected' : ''}>${t('hours', { n: (m / 60).toLocaleString(lang) })}</option>`).join('')}</select></label><p id="spont" class="pill y" style="justify-self:start" hidden>${t('c_spont')}</p>
     <label class="f">${t('district')}<select id="n-d" name="district">${opts(DISTRICTS, me.district)}</select></label><label class="f">${t('c_place')}<input id="n-p" name="place" required minlength="3" maxlength="120" placeholder="${t('c_place_ph')}"></label>
     <div><div class="half"><label class="f">${t('c_min')}<input id="n-min" name="min_n" type="number" inputmode="numeric" min="3" max="30" value="3" required></label><label class="f">${t('c_max')}<input id="n-max" name="max_n" type="number" inputmode="numeric" min="3" max="30" value="6" required></label></div><p class="soft" style="margin-top:6px">${t('c_people')}</p></div>
     <label class="f">${t('c_repeat')}<select id="n-r" name="repeats">${[0, 7, 14, 28].map(x => `<option value="${x}">${t('rep_' + x)}</option>`).join('')}</select></label><label class="check"><input type="checkbox" id="n-f" name="fresh" checked>${t('c_fresh')}</label>
@@ -176,7 +176,7 @@ const views = {
     const e = await api.rpc('event_detail', { event: id }); view.e = e;
     if (e.me?.role !== 'host' || !['open', 'on'].includes(e.status) || ms(e.starts) <= api.now()) { location.hash = 'e-' + id; return ''; }
     const len = Math.round((ms(e.ends) - ms(e.starts)) / 6e4), all = [60, 90, 120, 180, 240, 360]; if (!all.includes(len)) all.push(len);
-    return `${backTo('e-' + id)}<form data-form="edit" style="max-width:640px;margin:auto"><h1>${t('edit')}</h1><p>${t('edit_p')}</p><label class="f">${t('c_when')}<input id="n-s" name="starts" type="datetime-local" value="${local(e.starts)}" required></label>
+    return `${backTo('e-' + id)}<form data-form="edit" style="max-width:640px;margin:auto"><h1>${t('edit')}</h1><p>${t('edit_p')}</p>${picker(local(e.starts), api.now())}
     <label class="f">${t('c_long')}<select name="minutes">${all.sort((a, b) => a - b).map(m => `<option value="${m}" ${m === len ? 'selected' : ''}>${t('hours', { n: (m / 60).toLocaleString(lang) })}</option>`).join('')}</select></label>
     <label class="f">${t('c_place')}<input id="n-p" name="place" value="${esc(e.place)}" required minlength="3" maxlength="120"></label><label class="f">${t('c_max')}<input id="n-max" name="max_n" type="number" inputmode="numeric" min="${Math.max(e.min, e.n)}" max="30" value="${e.max}" required></label><button class="btn">${t('save')}</button></form>`;
   },
@@ -304,6 +304,7 @@ const copy = async s => { try { await navigator.clipboard.writeText(s); toast(t(
 const shuffle = l => { for (let i = l.length; i > 1;) { const j = Math.random() * i-- | 0; [l[i], l[j]] = [l[j], l[i]]; } return l; };
 const acts = {
   shut() { dlg.close(); return true; },
+  when(d) { tap(d, api.now()); const v = $('#n-s').value; if ($('#spont')) $('#spont').hidden = !(v && new Date(v) - api.now() < 864e5); return true; },
   avTab(d) { av.tab = +d.n; }, avRandom() { av.v = lies(zufall(mine)); av.own = true; },
   wonPut(d) { av = { v: lies(d.v), tab: 0, own: true }; dlg.close(); location.hash = 'avatar'; },
   avPick(d) { if (av.tab === 0 && !av.own) av.v[1] = FIGUREN[d.v].f; if (av.tab === 1) av.own = true; av.v[av.tab] = av.tab === 1 ? +d.v : d.v; },
@@ -347,15 +348,17 @@ const acts = {
   async ban(d) { if (!await ask(t('ban_h'), '', t('ban'))) return true; await api.rpc('admin_close', { report: +d.r, ban: true }); },
   async del() { if (!await ask(t('del_h'), t('del_p'), t('del'))) return true; await api.rpc('delete_me'); if (api.deleted) await api.deleted(); else api.logout(); me = api.loggedIn() ? await api.rpc('me') : null; location.hash = ''; },
 };
+// Ohne Datum und Uhrzeit nicht absenden, sondern hinfuehren
+const noTime = f => { if (f.get('starts')) return false; toast(t('w_first')); $('.when').scrollIntoView({ block: 'center' }); return true; };
 const forms = {
   async auth(f) { await api[authMode](f.get('email').trim(), f.get('password')); me = await api.rpc('me'); },
   async forgot(f) { mail = f.get('email').trim(); await api.forgot(mail); authMode = 'reset'; },
   async reset(f) { await api.reset(mail, f.get('code').replace(/\s/g, ''), f.get('password')); authMode = 'login'; me = await api.rpc('me'); toast(t('reset_ok')); },
   async none() { return true; },
   async onboard(f) { me = await api.rpc('join_app', { code: f.get('code'), name: f.get('name'), interests: f.getAll('interests'), district: f.get('district'), adult: !!f.get('adult') }); await pending(); if (!/^#e-/.test(location.hash)) location.hash = 'feed'; },
-  async edit(f) { const e = view.e; if (!await ask(t('edit_ask_h'), t('edit_ask'), t('save'))) return true; const s = f.get('starts'); await api.rpc('edit_event', { event: e.id, place: f.get('place'), starts: s === local(e.starts) ? e.starts : new Date(s).toISOString(), minutes: +f.get('minutes'), max_n: +f.get('max_n') }); toast(t('saved')); location.hash = 'e-' + e.id; return true; },
+  async edit(f) { if (noTime(f)) return true; const e = view.e; if (!await ask(t('edit_ask_h'), t('edit_ask'), t('save'))) return true; const s = f.get('starts'); await api.rpc('edit_event', { event: e.id, place: f.get('place'), starts: s === local(e.starts) ? e.starts : new Date(s).toISOString(), minutes: +f.get('minutes'), max_n: +f.get('max_n') }); toast(t('saved')); location.hash = 'e-' + e.id; return true; },
   async fb(f) { const os = /iPhone|iPad/.test(navigator.userAgent) ? 'iOS' : /Android/.test(navigator.userAgent) ? 'Android' : 'Desktop'; await api.rpc('feedback', { body: f.get('body'), page: `${location.hash || '#feed'}, ${look}, ${lang}, ${os} ${innerWidth}×${innerHeight}` }); dlg.close(); toast(t('fb_ok')); return true; },
-  async create(f) { const id = await api.rpc('create_event', { category: f.get('category'), traits: f.getAll('traits'), district: f.get('district'), place: f.get('place'), starts: new Date(f.get('starts')).toISOString(), minutes: +f.get('minutes'), min_n: +f.get('min_n'), max_n: +f.get('max_n'), welcome: f.get('welcome'), fresh: !!f.get('fresh'), repeats: +f.get('repeats') }); location.hash = 'e-' + id; return true; },
+  async create(f) { if (noTime(f)) return true; const id = await api.rpc('create_event', { category: f.get('category'), traits: f.getAll('traits'), district: f.get('district'), place: f.get('place'), starts: new Date(f.get('starts')).toISOString(), minutes: +f.get('minutes'), min_n: +f.get('min_n'), max_n: +f.get('max_n'), welcome: f.get('welcome'), fresh: !!f.get('fresh'), repeats: +f.get('repeats') }); location.hash = 'e-' + id; return true; },
   async checkin(f) { await checkin(view.id, f.get('code')); },
   async say(f, el) { await api.rpc('say', { event: view.id, body: f.get('body'), relevant: !!f.get('relevant') }); el.reset(); await render(false); $('#say')?.focus(); return true; },
   async profile(f) { me = await api.rpc('update_me', { interests: f.getAll('interests'), district: f.get('district') }); toast(t('saved')); },
@@ -371,7 +374,6 @@ addEventListener('change', ev => { const x = ev.target;
   if (x.id === 'd-who') run(async () => { api.become(x.value); av = null; me = await api.rpc('me'); if (view.name === 'chat') { location.hash = 'e-' + view.id; } });
   if (x.id === 'd-time' && x.value) { api.skipTo(+x.value); run(async () => { me = await api.rpc('me'); }).then(feiern); }
   if (x.id === 'n-min' && +x.value > +$('#n-max').value) $('#n-max').value = x.value; });
-addEventListener('input', ev => { if (ev.target.id === 'n-s') $('#spont').hidden = !(new Date(ev.target.value) - api.now() < 864e5); });
 const sync = () => { if (api && !api.demo && me && !me.banned) pushSync(api, lang).catch(console.error); };
 async function pending() {
   const i = location.hash.match(/^#i-([\w-]{4,20})$/); if (i) { if (!me) { invite = i[1]; try { sessionStorage.setItem('of-inv', invite); } catch {} } history.replaceState(null, '', '#feed'); }

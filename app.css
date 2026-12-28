@@ -166,3 +166,18 @@ input:not([type=checkbox]):not([type=radio]),select{border-radius:99px;padding-i
 .list6 ol{list-style:none;margin:0;padding:0;display:grid;gap:18px;text-align:left}.list6 li{display:flex;gap:14px;align-items:flex-start}.list6 li h2{font-size:18px;margin-bottom:3px}[data-look=kritzel] .list6 li h2{font-size:25px}.list6 li p{font-size:15px;line-height:1.4}
 .rnd{width:48px;height:48px;flex:none;border-radius:50%;border:3px solid var(--edge);background:var(--c0);color:#17131a;display:grid;place-content:center}.rnd .i{width:24px;height:24px}.list6 li:nth-child(3n+2) .rnd{background:var(--c1)}.list6 li:nth-child(3n) .rnd{background:var(--c2)}
 .fb{text-align:center;margin-top:22px}.rule.list6>p:not(.soft){min-height:0;font-size:16px}
+/* Datum und Uhrzeit: grosses Monatsblatt, runde Tage */
+div.f{display:grid;gap:9px}
+.when{background:var(--card);border-radius:var(--r);padding:14px;display:grid;gap:12px}
+.w-tabs{display:grid;grid-template-columns:3fr 2fr}.w-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:62px;padding:6px 10px;border:3px solid var(--edge);border-radius:99px;background:var(--bg);font:400 var(--h3)/1.1 var(--head),Impact,sans-serif;text-transform:var(--tt,none);white-space:nowrap}
+.w-tabs button+button{margin-left:-14px}.w-tabs .on{background:var(--c1);color:#17131a;z-index:1}.w-tabs button:disabled{color:var(--soft);cursor:default}
+.w-month{display:flex;align-items:center;justify-content:space-between}.w-month b{font:400 var(--h2)/1.1 var(--head),Impact,sans-serif;text-transform:var(--tt,none)}
+.w-go{width:48px;height:48px;border-radius:50%;background:var(--bg);display:grid;place-content:center}.w-go:disabled{opacity:.3;cursor:default}
+.w-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;justify-items:center}.w-days i{font-style:normal;font-size:13px;font-weight:800;color:var(--soft)}
+.w-days button,.w-hours button{width:100%;max-width:54px;aspect-ratio:1;border-radius:50%;font-size:18px;font-weight:800;border:3px solid transparent;font-variant-numeric:tabular-nums}
+.w-days .today{border:3px dashed var(--line)}.when button:disabled:not(.w-tabs *){opacity:.34;cursor:default}
+.w-title{font-weight:800;color:var(--soft);font-size:14px;text-align:center}
+.w-hours{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;justify-items:center}.w-hours button{background:var(--bg)}
+.w-mins{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.w-mins button{flex:1 1 66px;min-height:52px;border-radius:99px;background:var(--bg);font-weight:800;border:3px solid transparent;font-variant-numeric:tabular-nums}
+.w-days [aria-pressed=true],.w-hours [aria-pressed=true],.w-mins [aria-pressed=true]{background:var(--main);color:var(--on-main);border:3px solid var(--edge)}
+@media(max-width:350px){.w-mins button{flex-basis:40%}.when{padding:12px 8px}.w-tabs button{padding:6px 4px;gap:5px;font-size:16px}}

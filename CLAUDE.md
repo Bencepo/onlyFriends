@@ -31,6 +31,7 @@ App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die
 | `js/avatar.js` | Avatar-Baukasten |
 | `js/api.js`, `js/demo.js` | Server und Demo |
 | `js/links.js` | Kartenlink und Kalenderdatei |
+| `js/when.js` | Auswahl von Datum und Uhrzeit |
 
 ## So wird gearbeitet
 1. `npm install`, ändern, dann `npm run version-stamp` (Fingerabdruck gegen alten Browser-Cache) und `npm test`.

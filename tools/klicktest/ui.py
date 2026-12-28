@@ -1,6 +1,10 @@
 import os;W=os.path.dirname(os.path.abspath(__file__));R=os.path.abspath(W+'/../..')+'/';os.makedirs('/tmp/fs',exist_ok=True)
 import sys,re
 from playwright.sync_api import sync_playwright
+def datum(g):
+ g.wait_for_selector('.when')
+ if g.locator('.w-days button:enabled').count()<4: g.click('.w-go >> nth=1')
+ g.locator('.w-days button:enabled').nth(3).click();g.click('.w-hours [data-h="19"]')
 import subprocess,time
 srv=subprocess.Popen(['python3','-m','http.server','8123','-d',R],stderr=subprocess.DEVNULL)
 time.sleep(1); O='/tmp/fs/'
@@ -23,7 +27,7 @@ try:
   jump('Bis nach dem Ende'); who('Paul'); g.click('text=Ich war da'); g.wait_for_selector('text=Einspruch läuft'); wide('6-object'); who('Kim'); g.locator('.person:has-text("Paul") >> [data-do=confirm]').click(); g.wait_for_timeout(600)
   g.locator('.person:has-text("Sofie") >> [data-do=again]').click(); g.wait_for_timeout(500); who('Sofie'); g.locator('.person:has-text("Kim") >> [data-do=again]').click(); g.wait_for_selector('text=Beide gern wieder'); g.screenshot(path=O+'n2.png',full_page=True); who('Kim'); jump('Bis zur Wertung'); print([x.replace('\n',' ') for x in g.locator('.person').all_inner_texts()])
   jump('Bis der Chat verschwindet'); g.click('text=Zum Chat'); g.wait_for_timeout(500); print('gone',g.locator('text=Der Chat ist gelöscht').count())
-  g.click('#tabs >> text=Neues Treffen'); g.wait_for_selector('#n-p'); g.screenshot(path=O+'n4.png',full_page=True); g.fill('#n-p','Teststraße 1'); g.click('text=Treffen veröffentlichen'); g.wait_for_selector('h2:has-text("Wer kommt")'); wide('8-created')
+  g.click('#tabs >> text=Neues Treffen'); g.wait_for_selector('#n-p'); g.screenshot(path=O+'n4.png',full_page=True); datum(g); g.fill('#n-p','Teststraße 1'); g.click('text=Treffen veröffentlichen'); g.wait_for_selector('h2:has-text("Wer kommt")'); wide('8-created')
   eid=g.evaluate('location.hash'); who('Mira'); g.click('text=Verbindlich zusagen'); g.click('#ok'); g.wait_for_selector('text=Zum Chat'); g.locator('.person:has-text("Kim") [data-do=report]').click(); g.click('dialog >> text=Belästigung'); g.wait_for_timeout(500)
   who('Kim'); g.click('#tabs >> text=Entdecken'); g.wait_for_selector('.wish'); g.locator('.wish').first.scroll_into_view_if_needed(); g.wait_for_timeout(200); wide('n1'); g.click('text=Treffen machen') if g.locator('text=Treffen machen').count() else print('KEIN WUNSCH'); g.wait_for_timeout(500); print('cat',g.locator('input[name=category]:checked').get_attribute('value')if g.locator('input[name=category]').count() else None)
   g.click('#tabs >> text=Profil'); g.wait_for_selector('main >> text=Verwaltung'); wide('9-profile'); g.screenshot(path=O+'n3.png',full_page=True); g.click('main >> text=Verwaltung'); g.wait_for_selector('text=Offene Meldungen'); g.click('text=Neue Einladung'); g.wait_for_timeout(500); wide('10-admin')
