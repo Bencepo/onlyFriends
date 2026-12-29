@@ -17,7 +17,7 @@ try:
   g.click('text=Einschalten');g.wait_for_selector('[data-do=pushOn]',state='detached');print(dbg());assert g.locator('main >> text=Benachrichtigungen').count()==0
   g.click('#tabs >> text=Profil');g.wait_for_selector('text=Auf diesem Gerät eingeschaltet');g.locator('text=Auf diesem Gerät').scroll_into_view_if_needed();g.screenshot(path='/tmp/fs/p2.png')
   g.reload();g.wait_for_selector('#tabs a');g.wait_for_timeout(500);print('reload',dbg())
-  g.evaluate("navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{go:'#new'}}))");g.wait_for_selector('.list6');print('open ok')
+  g.evaluate("navigator.serviceWorker.dispatchEvent(new MessageEvent('message',{data:{go:'#new'}}))");g.wait_for_selector('.lies');print('open ok')
   g.click('#tabs >> text=Profil');g.click('[data-do=logout]');g.wait_for_selector('#em');print('logout',dbg())
   st=c.storage_state()
   c2,h=ctx(user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1');c2.add_init_script("delete window.PushManager")

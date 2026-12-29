@@ -1,6 +1,6 @@
 # Former Strangers: Übergabe
 
-Stand 28.12.2026. Diese Datei ist der Einstieg für jede neue Sitzung. Bitte aktuell halten, wenn sich etwas Grundlegendes ändert. Das Repo ist öffentlich lesbar: keine Namen von Testern, keine Einladungscodes, keine Schlüssel eintragen.
+Stand 29.12.2026. Diese Datei ist der Einstieg für jede neue Sitzung. Bitte aktuell halten, wenn sich etwas Grundlegendes ändert. Das Repo ist öffentlich lesbar: keine Namen von Testern, keine Einladungscodes, keine Schlüssel eintragen.
 
 ## Worum es geht
 App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die neu in der Stadt sind oder Anschluss suchen. Kein Profiltext, kein Dating. Erfolg heißt: Fremde lernen sich kennen und treffen sich wieder. Ziel ist eine echte App, zuerst iOS, dann Android, angeboten von Ben als Privatperson. Der Name „Former Strangers“ ist entschieden (früher OnlyFriends, daher Repo- und Speichernamen).
@@ -12,7 +12,7 @@ App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die
 - Naheliegende Folgeschritte direkt umsetzen statt anzubieten.
 - Nichts nach außen schicken (Nachrichten, Mails) ohne ausdrückliche Zustimmung.
 - Mailadresse, Webadresse und Name müssen wechselbar bleiben.
-- Regeln beim Einstieg mit kurzem Test, der Diskriminierung und Dating-Verhalten ausdrücklich abfragt.
+- Regeln mit kurzem Test, der Diskriminierung und Dating-Verhalten ausdrücklich abfragt. Man darf sie nicht überspringen können (29.12.).
 - Keine Bildsprache oder Sprüche, die sich rassistisch oder rechts lesen lassen. Fremde sind deshalb weiß gestrichelt, nie schwarz.
 
 ## Technik
@@ -48,10 +48,10 @@ App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die
 - Bei größeren Änderungen am Aussehen zuerst Entwürfe zeigen.
 
 ## Was es schon gibt
-Einladung per Code oder Link mit Vorschau, Regeln (eine Seite) mit Test vor der ersten Zusage oder dem ersten eigenen Treffen, Treffen anlegen (auch spontan und als feste Runde) und bearbeiten (alle dürfen danach frei absagen), genauer Treffpunkt für Gäste erst 2 Stunden vorher (`app.place_at`, vorher nur der Stadtteil), Warteliste, Kartenlink, Kalender-Abo und einzelne Kalendereinträge, Blockieren, Wortfilter, Passwort vergessen (Code per Mail, `MAIL` in `js/config.js`), Rückmeldung in der App (landet in der Verwaltung), Zusage, Entscheidung bei zu wenig Leuten, Chat bis 48 Stunden danach, Check-in per QR oder Code, Einspruch, Co-Host, Melden und Sperren, „Gern wieder“ (nur beidseitig sichtbar), Wünsche („Worauf hast du Lust?“), Plätze für Neue, eigene Einladungen, Benachrichtigungen, Avatare mit verdienbaren Extras, fünf Looks, Deutsch und Englisch.
+Einladung per Code oder Link mit Vorschau, Regeln einzeln mit Lesezeit und Rückfragen (`FRAGEN`, `dauer` in `js/app.js`; falsch heißt zurück zur Regel) vor der ersten Zusage oder dem ersten eigenen Treffen, Treffen anlegen (auch spontan und als feste Runde) und bearbeiten (alle dürfen danach frei absagen), genauer Treffpunkt für Gäste erst 2 Stunden vorher (`app.place_at`, vorher nur der Stadtteil), Warteliste, Kartenlink, Kalender-Abo und einzelne Kalendereinträge, Blockieren, Wortfilter, Passwort vergessen (Code per Mail, `MAIL` in `js/config.js`), Rückmeldung in der App (landet in der Verwaltung), Zusage, Entscheidung bei zu wenig Leuten, Chat bis 48 Stunden danach, Check-in per QR oder Code, Einspruch, Co-Host, Melden und Sperren, „Gern wieder“ (nur beidseitig sichtbar), Wünsche („Worauf hast du Lust?“), Plätze für Neue, eigene Einladungen, Benachrichtigungen, Avatare mit verdienbaren Extras, fünf Looks, Deutsch und Englisch.
 
 ## Stand des Tests
-Acht Freunde sind seit dem 27.12. eingeladen. Bisher ist nur Bens Profil fertig. Seit dem Umbau liegen zwischen Link und erstem sichtbaren Treffen nur noch Konto und eine Profilseite.
+Acht Freunde sind seit dem 27.12. eingeladen. Am 29.12. morgens gab es drei fertige Profile.
 
 ## Plan (mit Ben am 28.12.2026 abgestimmt)
 Der App fehlen kaum noch Funktionen, ihr fehlen Leute. Deshalb: weniger bauen, mehr echt testen.

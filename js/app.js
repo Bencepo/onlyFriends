@@ -21,6 +21,18 @@ const local = d => { const x = new Date(d), p = n => String(n).padStart(2, '0');
 const score = s => !s?.total ? t('score_new') : t('score', s);
 const ms = d => new Date(d).getTime();
 
+// Fragen je Regel (Nummern in QUIZ). Erst lesen, dann antworten; wer falsch liegt, liest die Regel noch einmal.
+const FRAGEN = [[5], [6], [7], [0, 3, 4, 2], [1], [8]];
+// Lesezeit nach Textlaenge, sie laeuft nur bei sichtbarer Seite
+const dauer = () => Math.max(5000, t(`ru${quiz.i + 1}_p`).length * 58);
+let leser = null; function lesezeit() {
+  leser ??= setInterval(() => {
+    if (!quiz || quiz.phase !== 'lesen' || !RULES[quiz.i]) { clearInterval(leser); leser = null; return; }
+    if (document.hidden || view.name !== 'rules' || quiz.da >= dauer()) return;
+    quiz.da += 250; const b = $('.lesen'); if (!b) return; b.style.setProperty('--p', Math.min(1, quiz.da / dauer()));
+    if (quiz.da >= dauer()) { b.disabled = false; b.textContent = t('got_it'); }
+  }, 250);
+}
 let ansEnde = false, api, me = null, authMode = 'signup', timer = null, last = '', dirty = null, filter = { d: '', c: '' }, runId = 0, after = '', mail = '', quiz = null, invite = '', av = null;
 
 function toast(m) { const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3200); }
@@ -106,15 +118,17 @@ const views = {
     <button class="btn">${t(up ? 'signup' : 'login')}</button></form><button class="link" data-do="mode">${t(up ? 'to_login' : 'to_signup')}</button>${up ? '' : `<button class="link" data-do="forgot">${t('forgot')}</button>`}${langs()}${looks()}<details><summary class="link">${t('privacy')}</summary>${gespeichert()}${CONTACT ? `<p>${t('contact')}: ${esc(CONTACT)}</p>` : ''}</details></div></div>`;
   },
   async rules() {
-    if (quiz) {
-      const L = x => esc(x[lang === 'de' ? 0 : 1]), m = QUIZ.length, k = m - quiz.left.length - (quiz.pick === 0 ? -1 : 0), bar = n => `<p class="soft">${t('quiz_h')}: ${t('quiz_n', { k: n, m })}</p><div class="steps" aria-hidden="true">${QUIZ.map((_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`;
-      if (!quiz.left.length) return `<div class="rule">${bar(m)}<div class="poster">${scene()}</div><h1>${t('quiz_done')}</h1><p>${t('quiz_done_p')}</p><button class="btn wide" data-do="quizEnd">${t(me.rules ? 'rules_done' : 'agree')}</button></div>`;
-      const q = QUIZ[quiz.left[0]], p = quiz.pick;
-      return `<div class="rule">${bar(k)}<h2 class="q">${L(q[0])}</h2><div class="answers">${quiz.order.map(o => `<button data-do="answerQ" data-n="${o}" ${p === null ? '' : 'disabled'} class="${p === null ? '' : o === 0 && p === 0 ? 'good' : o === p ? 'bad' : ''}">${L(q[1 + o])}</button>`).join('')}</div>
-      ${p === null ? `<button class="link" data-do="reread">${t('rules_btn')}</button>` : `<div class="box" role="status"><p><b>${t(p === 0 ? 'quiz_ok' : 'quiz_no')}</b> ${L(q[4])}${p === 0 ? '' : ' ' + t('quiz_again')}</p></div><button class="btn wide" data-do="nextQ">${t('next')}</button>`}</div>`;
+    if (!me.rules) {
+      quiz ??= { i: 0, f: 0, phase: 'lesen', da: 0, order: [], pick: null }; lesezeit();
+      const L = x => esc(x[lang === 'de' ? 0 : 1]), m = RULES.length, { i, phase, pick: p } = quiz, bar = n => `<p class="soft">${t('rule_n', { k: Math.min(n + 1, m), m })}</p><div class="steps" aria-hidden="true">${RULES.map((_, x) => `<i class="${x < n ? 'on' : ''}"></i>`).join('')}</div>`;
+      if (i >= m) return `<div class="rule">${bar(m)}<div class="poster">${scene()}</div><h1>${t('quiz_done')}</h1><p>${t('quiz_done_p')}</p><button class="btn wide" data-do="quizEnd">${t('agree')}</button></div>`;
+      if (phase === 'lesen') { const frei = quiz.da >= dauer(); return `<div class="rule lies">${!i && !quiz.f ? `<p class="soft">${t('rules_first')}</p>` : ''}${bar(i)}<span class="rule-ic">${RULES[i]}</span><h1 tabindex="-1">${t('ru' + (i + 1))}</h1><p>${t(`ru${i + 1}_p`)}</p><button class="btn wide lesen" data-do="gelesen" ${frei ? '' : 'disabled'}>${t(frei ? 'got_it' : 'read_first')}</button>${i || quiz.f ? '' : backTo(after.startsWith('new') ? 'feed' : after || 'profile')}</div>`; }
+      const q = QUIZ[FRAGEN[i][quiz.f]];
+      return `<div class="rule">${bar(i)}<h2 class="q">${L(q[0])}</h2><div class="answers">${quiz.order.map(o => `<button data-do="answerQ" data-n="${o}" ${p === null ? '' : 'disabled'} class="${p === null ? '' : o === 0 && p === 0 ? 'good' : o === p ? 'bad' : ''}">${L(q[1 + o])}</button>`).join('')}</div>
+      ${p === null ? `<button class="link" data-do="nachlesen">${t('rule_again')}</button>` : `<div class="box" role="status"><p><b>${t(p === 0 ? 'quiz_ok' : 'quiz_no')}</b> ${p === 0 ? L(q[4]) : t('quiz_again')}</p></div><button class="btn wide" data-do="nextQ">${t(p === 0 ? 'next' : 'rule_again')}</button>`}</div>`;
     }
-    return `<div class="rule list6"><h1 tabindex="-1">${t('rules_h')}</h1>${after && !me.rules ? `<p>${t('rules_first')}</p>` : ''}<ol>${RULES.map((r, i) => `<li><span class="rnd">${r}</span><div><h2>${t('ru' + (i + 1))}</h2><p>${t(`ru${i + 1}_p`)}</p></div></li>`).join('')}</ol>
-    ${me.rules ? '' : `<button class="btn wide" data-do="toQuiz">${t('to_quiz')}</button>`}${backTo(!after ? 'profile' : after.startsWith('new') ? 'feed' : after)}</div>`;
+    return `<div class="rule list6"><h1 tabindex="-1">${t('rules_h')}</h1><ol>${RULES.map((r, i) => `<li><span class="rnd">${r}</span><div><h2>${t('ru' + (i + 1))}</h2><p>${t(`ru${i + 1}_p`)}</p></div></li>`).join('')}</ol>
+    ${backTo(!after ? 'profile' : after.startsWith('new') ? 'feed' : after)}</div>`;
   },
   async onboard() {
     return `<form data-form="onboard" style="max-width:560px;margin:auto"><h1>${t('welcome_h')}</h1>${invite ? await previewBox() : ''}<label class="f">${t('code')}<input id="o-code" name="code" value="${esc(invite)}" required autocapitalize="characters" autocomplete="off"></label><label class="f">${t('first')}<input id="o-name" name="name" required minlength="2" maxlength="24" autocomplete="given-name"></label>
@@ -342,11 +356,15 @@ const acts = {
   avPick(d) { if (av.tab === 0 && !av.own) av.v[1] = FIGUREN[d.v].f; if (av.tab === 1) av.own = true; av.v[av.tab] = av.tab === 1 ? +d.v : d.v; },
   async avSave() { me = await api.rpc('set_avatar', { avatar: av.v.join('-') }); av = null; toast(t('saved')); location.hash = 'profile'; },
   mode() { authMode = authMode === 'login' ? 'signup' : 'login'; },
-  toQuiz() { quiz = { left: shuffle(QUIZ.map((_, i) => i)), order: shuffle([0, 1, 2]), pick: null }; scrollTo(0, 0); },
+  gelesen() { if (quiz.da < dauer()) return true; quiz.phase = 'frage'; quiz.pick = null; quiz.order = shuffle([0, 1, 2]); scrollTo(0, 0); },
+  nachlesen() { quiz.phase = 'lesen'; scrollTo(0, 0); },
   reread() { quiz = null; scrollTo(0, 0); },
   answerQ(d) { quiz.pick = +d.n; },
-  // Falsch beantwortete Fragen wandern ans Ende und kommen neu gemischt wieder
-  nextQ() { const q = quiz.left.shift(); if (quiz.pick !== 0) quiz.left.push(q); quiz.pick = null; quiz.order = shuffle([0, 1, 2]); scrollTo(0, 0); },
+  nextQ() {
+    if (quiz.pick !== 0) Object.assign(quiz, { phase: 'lesen', da: 0 });
+    else if (++quiz.f >= FRAGEN[quiz.i].length) Object.assign(quiz, { i: quiz.i + 1, f: 0, phase: 'lesen', da: 0 });
+    quiz.pick = null; quiz.order = shuffle([0, 1, 2]); scrollTo(0, 0);
+  },
   async quizEnd() { me = await api.rpc('accept_rules'); quiz = null; const h = after || 'profile'; after = ''; scrollTo(0, 0); if (h.startsWith('e-')) toast(t('rules_go')); if (location.hash === '#' + h) return; location.hash = h; return true; },
   forgot() { mail = $('#em')?.value.trim() || mail; authMode = 'forgot'; },
   async pushOn() { if (!await pushOn(api, lang)) toast(t('push_denied')); },

@@ -10,24 +10,26 @@ try:
  with sync_playwright() as p:
   b=p.chromium.launch();errs=[]
   def quiz(g,name):
-   for n in range(12):
-    g.wait_for_selector('.rule')
-    if g.locator('text=Bestanden').count(): break
-    k='1' if n==0 else '0'
-    if n==1 and name=='Ann': g.screenshot(path='/tmp/fs/s-q0.png')
-    g.click(f'[data-do=answerQ][data-n="{k}"]');g.wait_for_selector('[data-do=nextQ]')
-    if name=='Ann' and n<2: g.screenshot(path=f'/tmp/fs/s-q{n+1}.png')
-    g.click('[data-do=nextQ]')
-   print('quiz rounds',n);assert n==6
-   if name=='Ann': g.screenshot(path='/tmp/fs/s-q3.png')
+   n=0;falsch=False
+   while not g.locator('text=Bestanden').count():
+    g.wait_for_selector('.lies, .q')
+    if g.locator('.lies').count():
+     if n==0 and not falsch: assert g.locator('.lesen').is_disabled();g.screenshot(path=f'/tmp/fs/s-lies-{name}.png')
+     g.click('.lesen');g.wait_for_selector('.q');continue
+    if n==1 and not falsch:
+     falsch=True;g.click('[data-do=answerQ][data-n="1"]');g.wait_for_selector('.bad');g.screenshot(path=f'/tmp/fs/s-falsch-{name}.png');g.click('[data-do=nextQ]');g.wait_for_selector('.lies');assert g.locator('.lesen').is_disabled();continue
+    g.click('[data-do=answerQ][data-n="0"]');g.wait_for_selector('.good');n+=1
+    if n==5: g.screenshot(path=f'/tmp/fs/s-richtig-{name}.png')
+    g.click('[data-do=nextQ]');g.wait_for_timeout(60)
+   print('Fragen richtig',n);assert n==9 and falsch
   def user(mail,name,code,url='http://localhost:8200/'):
-   g=b.new_context(viewport={'width':390,'height':844},locale='de-DE').new_page();g.on('pageerror',lambda e:errs.append(str(e)));g.goto(url);g.wait_for_selector('#em')
+   g=b.new_context(viewport={'width':390,'height':844},locale='de-DE').new_page();g.add_init_script("const s=setInterval;window.setInterval=(f,ms,...a)=>s(f,ms===250?8:ms,...a)");g.on('pageerror',lambda e:errs.append(str(e)));g.goto(url);g.wait_for_selector('#em')
    g.wait_for_timeout(400);g.screenshot(path=f'/tmp/fs/s-auth-{name}.png',full_page=True)
    g.fill('#em',mail);g.fill('#pw','geheim123');g.click('form .btn');g.wait_for_selector('#o-code');(g.fill('#o-code',code) if code else print('prefilled',g.input_value('#o-code')));g.fill('#o-name',name);g.check('#o-a')
    if name=='Ann': g.screenshot(path='/tmp/fs/s-onboard.png',full_page=True)
    g.click('form .btn');g.wait_for_selector('#tabs a');g.wait_for_selector('text=Wer trifft sich');return g
   def regeln(g,name):
-   g.wait_for_selector('.list6');g.screenshot(path=f'/tmp/fs/s-rules-{name}.png',full_page=True);g.click('text=Weiter zum kurzen Test');quiz(g,name);g.click('text=Ich stimme allen Regeln zu')
+   g.wait_for_selector('.lies');quiz(g,name);g.click('text=Ich stimme allen Regeln zu')
   a=user('a@x.de','Ann','start');a.click('text=Profil');a.click('main >> text=Verwaltung');a.click('text=Neue Einladung');a.wait_for_selector('.codes button');code=a.inner_text('.codes button')
   a.goto('http://localhost:8200/#new');regeln(a,'Ann');a.wait_for_selector('#n-p');datum(a);a.fill('#n-p','<img src=x onerror=alert(1)>');a.click('form >> text=Treffen veröff');a.wait_for_selector('text=Wer kommt');h=a.evaluate('location.hash')
   c=user('b@x.de','Bob','','http://localhost:8200/#i-'+code);c.goto('http://localhost:8200/'+h);c.wait_for_selector('text=Verbindlich zusagen');c.click('text=Verbindlich zusagen');regeln(c,'Bob');c.click('text=Verbindlich zusagen');c.click('#ok');c.wait_for_selector('text=Zum Chat');c.click('text=Zum Chat');c.fill('#say','Hallo Ann');c.click('text=Senden')
