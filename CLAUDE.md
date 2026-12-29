@@ -48,10 +48,10 @@ App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die
 - Bei größeren Änderungen am Aussehen zuerst Entwürfe zeigen.
 
 ## Was es schon gibt
-Einladung per Code oder Link mit Vorschau, Regeln einzeln mit Lesezeit und Rückfragen (`FRAGEN`, `dauer` in `js/app.js`; falsch heißt zurück zur Regel) vor der ersten Zusage oder dem ersten eigenen Treffen, Treffen anlegen (auch spontan und als feste Runde) und bearbeiten (alle dürfen danach frei absagen), genauer Treffpunkt für Gäste erst 2 Stunden vorher (`app.place_at`, vorher nur der Stadtteil), Warteliste, Kartenlink, Kalender-Abo und einzelne Kalendereinträge, Blockieren, Wortfilter, Passwort vergessen (Code per Mail, `MAIL` in `js/config.js`), Rückmeldung in der App (landet in der Verwaltung), Zusage, Entscheidung bei zu wenig Leuten, Chat bis 48 Stunden danach, Check-in per QR oder Code, Einspruch, Co-Host, Melden und Sperren, „Gern wieder“ (nur beidseitig sichtbar), Wünsche („Worauf hast du Lust?“), Plätze für Neue, eigene Einladungen, Benachrichtigungen, Avatare mit verdienbaren Extras, fünf Looks, Deutsch und Englisch.
+Einladung per Code oder Link mit Vorschau, Regeln einzeln mit Lesezeit und Rückfragen (`FRAGEN`, `dauer` in `js/app.js`; falsch heißt zurück zur Regel) vor der ersten Zusage oder dem ersten eigenen Treffen, Treffen anlegen (auch spontan und als feste Runde) und bearbeiten (alle dürfen danach frei absagen), genauer Treffpunkt für Gäste erst 2 Stunden vorher (`app.place_at`, vorher nur der Stadtteil), Warteliste, Kartenlink, Kalender-Abo und einzelne Kalendereinträge, Blockieren, Wortfilter, Passwort vergessen (Code per Mail, `MAIL` in `js/config.js`), Rückmeldung in der App (landet in der Verwaltung), Zusage, Entscheidung bei zu wenig Leuten, Chat bis 48 Stunden danach, Check-in per QR oder Code, Einspruch, Co-Host, Melden und Sperren, „Gern wieder“ (nur beidseitig sichtbar), Wünsche („Worauf hast du Lust?“), Plätze für Neue, eigene Einladungen, Benachrichtigungen, Avatare mit verdienbaren Extras (zählen direkt nach dem Treffen, `app.been`; die Zuverlässigkeit erst nach 24 Stunden Einspruchsfrist), fünf Looks, Deutsch und Englisch.
 
 ## Stand des Tests
-Acht Freunde sind seit dem 27.12. eingeladen. Am 29.12. morgens gab es drei fertige Profile.
+Acht Freunde sind seit dem 27.12. eingeladen. Am 29.12. gab es drei fertige Profile und das erste Treffen mit Check-in von Host und Gast.
 
 ## Plan (mit Ben am 28.12.2026 abgestimmt)
 Der App fehlen kaum noch Funktionen, ihr fehlen Leute. Deshalb: weniger bauen, mehr echt testen.
