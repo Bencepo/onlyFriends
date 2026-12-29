@@ -2,9 +2,11 @@ import { t, has, lang, setLang, CATS, TRAITS, DISTRICTS, QUIZ, cat, trait } from
 import { LOOKS, look, setLook, fig, figOf, head, scene, duo, apart } from './look.js';
 import { FIGUREN, FARBEN, KOPF, GESICHT, HALS, PFOTE, HINTEN, lies, avatar, zufall } from './avatar.js';
 import { pushState, pushOn, pushOff, pushSync, onOpen } from './push.js';
-import { CONTACT, BASE, NATIVE, MAIL, SUPABASE_URL } from './config.js';
+import { CONTACT, BASE, NATIVE, MAIL, SUPABASE_URL, SUPABASE_KEY } from './config.js';
 import { merker, stand, appMerken } from './offline.js';
 import { picker, tap } from './when.js';
+import { morph, rein } from './glatt.js';
+import { live, neueVersion, versionLaden } from './live.js';
 import { mapUrl, googleCal, ics, calUrl, istApple, inChrome, inSafari } from './links.js';
 const $ = s => document.querySelector(s), main = $('#main');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -255,7 +257,7 @@ const einzeln = () => { try { return JSON.parse(localStorage.getItem('fs-kalende
 const greet = e => { if (e.welcome) setTimeout(() => open(`<h2>${esc(e.host?.name)}</h2><p>${esc(e.welcome)}</p><button class="btn wide" data-do="shut">${t('close')}</button>`)); };
 const view = { name: '', id: null, e: null };
 // Sitzung abgelaufen: zur Anmeldung, nicht zur Registrierung; die Adresse bleibt stehen
-const raus = () => { if (me) toast(t('e_no_login')); me = null; authMode = 'login'; };
+const raus = () => { if (me) toast(t('e_no_login')); vergessen(); me = null; authMode = 'login'; };
 // Ladebalken, wenn etwas laenger als einen Moment dauert
 let leise = false, warten = 0; const laden = async p => { const x = setTimeout(() => document.body.classList.add('laedt'), 180); warten++; try { return await p; } finally { clearTimeout(x); if (!--warten) document.body.classList.remove('laedt'); } };
 // Entwurf fuer ein neues Treffen: bleibt in diesem Tab erhalten, bis es veroeffentlicht ist
@@ -273,34 +275,75 @@ function route() {
   if (m = h.match(/^new-([a-z]+)$/)) return ['new', CATS[m[1]] ? m[1] : ''];
   return [['mine', 'new', 'profile', 'avatar', 'rules'].includes(h) || h === 'admin' && me.admin ? h : 'feed'];
 }
-async function render(fresh = true) {
-  const run = ++runId, [name, id] = route();
-  if (view.name && (view.name !== name || view.id !== id)) for (const a of $('#tabs').querySelectorAll('a')) a.toggleAttribute('aria-current', a.hash === '#' + name);
-  let html; try { leise = !fresh; const seite = views[name](id); leise = false; html = await seite; if (['feed', 'mine', 'event', 'new', 'avatar'].includes(name)) html += `<p class="fb"><button class="link" data-do="fb">${ic.talk}${t('fb_btn')}</button></p>`; }
-  catch (e) { if (run !== runId) return; if (e.code === 'no_login') { raus(); return render(); } if (e.code === 'banned') { me = await api.rpc('me').catch(() => null); return render(); }
-    if (!fresh) return; fail(e); if (['event', 'chat'].includes(name) && e.code !== 'offline') { location.hash = name === 'chat' && e.code === 'not_member' ? 'e-' + id : 'feed'; return; } html = `<div class="none retry">${apart()}<p>${t(has('e_' + e.code) ? 'e_' + e.code : 'e_')}</p><button class="btn" data-do="again2">${t('retry')}</button></div>`; }
+// Zuletzt gezeigte Seiten: beim Wechsel sofort da, waehrend der aktuelle Stand geladen wird
+const gemerkt = new Map(), TIEFE = { event: 1, avatar: 1, rules: 1, admin: 1, chat: 2, edit: 2 }, HALB = ['feed', 'mine', 'event', 'chat', 'profile', 'avatar', 'admin'];
+const wo = (n, id) => n + '/' + (id ?? '');
+let laufend = 0, offen = false, livezu = null, liveFuer = null, istLive = false, kopf = '';
+const vergessen = () => gemerkt.clear();
+function leisten(name) {
+  const inApp = !!(me && !me.banned && api.loggedIn()), k = `<div class="in"><a class="logo" href="#feed" style="text-decoration:none">${head()}Former Strangers</a></div>`;
+  if (k !== kopf) $('#top').innerHTML = kopf = k;
+  $('#tabs').hidden = !inApp;
+  if (inApp) morph($('#tabs'), `<div class="in">${[['feed', 'discover', ic.list], ['mine', 'mine', ic.mine], ['new', 'create', ic.plus], ['profile', 'profile', ic.me]].map(([h, k, i]) => `<a href="#${h}" ${name === h || h === 'profile' && ['admin', 'rules', 'avatar'].includes(name) ? 'aria-current="page"' : ''}>${i}${t(k)}</a>`).join('')}</div>`);
+}
+function zeigen(name, id, html, fresh) {
+  const moved = view.name !== name || view.id !== id, vorher = view.name; view.name = name; view.id = id;
+  if (moved) {
+    main.innerHTML = html; if (name === 'new') auffuellen(id);
+    scrollTo(0, name === 'chat' ? 1e9 : ['feed', 'mine'].includes(name) && gemerkt.get(wo(name, id))?.y || 0);
+    if (vorher) rein(main, Math.sign((TIEFE[name] ?? 0) - (TIEFE[vorher] ?? 0)));
+  } else if (fresh || html !== last) {
+    if (name === 'chat' && $('#chat')) {
+      const unten = innerHeight + scrollY > document.documentElement.scrollHeight - 160, zahl = () => main.querySelectorAll('.msg:not(.geht)').length, letzte = () => main.querySelector('.msg:last-child')?.textContent, n = zahl(), l = letzte();
+      morph(main, html, true); const neu = zahl() > n || letzte() !== l;
+      if (unten || ansEnde) scrollTo(0, 1e9); else if (neu) toast(t('new_msgs')); ansEnde = false;
+    } else if (HALB.includes(name)) morph(main, html, !fresh);
+    else if (fresh) { main.innerHTML = html; if (name === 'new') auffuellen(id); }
+  }
+  last = html;
+}
+async function render(fresh = true) { laufend++; try { await zeichne(fresh); } finally { if (!--laufend && offen) { offen = false; still(); } } }
+// Stilles Auffrischen, nie waehrend schon geladen wird
+const still = () => { if (document.hidden) return; if (laufend || busy) { offen = true; if (!laufend) setTimeout(() => { if (offen && !laufend) { offen = false; still(); } }, 300); return; } render(false); };
+async function zeichne(fresh) {
+  const run = ++runId, [name, id] = route(), gewechselt = view.name && (view.name !== name || view.id !== id);
+  if (gewechselt) {
+    clearTimeout(timer); const alt = gemerkt.get(wo(view.name, view.id)); if (alt) alt.y = scrollY;
+    const g = gemerkt.get(wo(name, id)); if (g) { view.e = g.e; zeigen(name, id, g.html, false); }
+    leisten(name);
+  }
+  let html; try { leise = !fresh || gewechselt && view.name === name; const seite = views[name](id); leise = false; html = await seite; if (['feed', 'mine', 'event', 'new', 'avatar'].includes(name)) html += `<p class="fb"><button class="link" data-do="fb">${ic.talk}${t('fb_btn')}</button></p>`; }
+  catch (e) { leise = false; if (run !== runId) return; if (e.code === 'no_login') { raus(); return render(); } if (e.code === 'banned') { me = await api.rpc('me').catch(() => null); return render(); }
+    if (!fresh) return; gemerkt.delete(wo(name, id)); fail(e); if (['event', 'chat'].includes(name) && e.code !== 'offline') { location.hash = name === 'chat' && e.code === 'not_member' ? 'e-' + id : 'feed'; return; } html = `<div class="none retry">${apart()}<p>${t(has('e_' + e.code) ? 'e_' + e.code : 'e_')}</p><button class="btn" data-do="again2">${t('retry')}</button></div>`; }
   if (run !== runId) return;
   if (stand() && ['feed', 'mine', 'event'].includes(name)) html = `<p class="netz" role="status">${esc(t(name === 'feed' ? 'offline_feed' : 'offline_own', { t: when(stand()) }))}</p>` + html;
-  const moved = view.name !== name || view.id !== id; view.name = name; view.id = id;
-  if (fresh || moved || html !== last) {
-    // Beim stillen Nachladen Eingaben nicht verlieren
-    const chatEl = $('#chat');
-    if (!fresh && !moved && name === 'chat' && chatEl) { const x = document.createElement('div'); x.innerHTML = html; const unten = innerHeight + scrollY > document.documentElement.scrollHeight - 160, y = scrollY, neu = x.querySelectorAll('.msg').length > chatEl.querySelectorAll('.msg').length || x.querySelector('.msg:last-child')?.textContent !== chatEl.querySelector('.msg:last-child')?.textContent; chatEl.replaceWith(x.querySelector('#chat')); if (unten || ansEnde) scrollTo(0, 1e9); else { scrollTo(0, y); if (neu) toast(t('new_msgs')); } ansEnde = false; }
-    else if (!fresh && !moved && ['new', 'edit'].includes(name)) {}
-    else if (fresh || moved || !main.contains(document.activeElement) || !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) main.innerHTML = html;
-    if (name === 'new' && (fresh || moved)) auffuellen(id);
-    last = html;
-  }
-  if (moved) scrollTo(0, name === 'chat' ? 1e9 : 0);
-  const inApp = me && !me.banned && api.loggedIn();
-  $('#top').innerHTML = `<div class="in"><a class="logo" href="#feed" style="text-decoration:none">${head()}Former Strangers</a></div>`;
-  $('#tabs').hidden = !inApp;
-  if (inApp) $('#tabs').innerHTML = `<div class="in">${[['feed', 'discover', ic.list], ['mine', 'mine', ic.mine], ['new', 'create', ic.plus], ['profile', 'profile', ic.me]].map(([h, k, i]) => `<a href="#${h}" ${name === h || h === 'profile' && ['admin', 'rules', 'avatar'].includes(name) ? 'aria-current="page"' : ''}>${i}${t(k)}</a>`).join('')}</div>`;
+  // Nach einer Vorschau aus dem Speicher wird nur noch angeglichen, was neu ist
+  zeigen(name, id, html, fresh && !(gewechselt && view.name === name && view.id === id));
+  if (['feed', 'mine', 'event', 'chat', 'profile'].includes(name) && !main.querySelector('.retry')) { const y = gemerkt.get(wo(name, id))?.y; gemerkt.delete(wo(name, id)); gemerkt.set(wo(name, id), { html, e: view.e, y }); if (gemerkt.size > 30) gemerkt.delete(gemerkt.keys().next().value); }
+  leisten(name); lauschen();
   if (api.demo) demoBar();
-  clearTimeout(timer); const every = { chat: 5e3, event: 15e3, feed: 4e4, mine: 4e4 }[name];
-  if (every && !api.demo) timer = setTimeout(poll, every);
+  nachfragen();
 }
+// Ohne Live-Verbindung wird wie frueher regelmaessig nachgefragt, mit ihr nur noch zur Sicherheit
+const nachfragen = () => { clearTimeout(timer); const every = { chat: 5e3, event: 15e3, feed: 4e4, mine: 4e4 }[view.name]; if (every && !api.demo) timer = setTimeout(poll, istLive ? 12e4 : every); };
 const poll = () => document.hidden ? (timer = setTimeout(poll, 5e3)) : render(false);
+let buendel = null;
+function lauschen() {
+  const wer = !api.demo && api.token && me && !me.banned && api.loggedIn() ? me.id : null; if (wer === liveFuer) return;
+  livezu?.(); livezu = null; istLive = false; liveFuer = wer; if (!wer) return;
+  livezu = live({ url: SUPABASE_URL, schluessel: SUPABASE_KEY, token: api.token, id: wer, zustand: an => { if (istLive !== an) { istLive = an; nachfragen(); } },
+    signal: (was, d) => {
+      if (was === 'chat' ? !(['chat', 'event'].includes(view.name) && view.id === d.event || view.name === 'mine') : !['feed', 'mine', 'event', 'chat'].includes(view.name)) return;
+      // Kurz buendeln; bei "alle" leicht versetzt, damit nicht alle Handys in derselben Millisekunde nachladen
+      clearTimeout(buendel); buendel = setTimeout(still, was === 'chat' ? 30 : 80 + Math.random() * 300);
+    } });
+}
+// Neue Version der App still uebernehmen, aber nie mitten in einer Eingabe
+let geprueft = Date.now();
+async function aktuell() {
+  if (api.demo || NATIVE || document.hidden || Date.now() - geprueft < 12e4) return; geprueft = Date.now();
+  const v = await neueVersion(); if (v && !busy && !dlg.open && ['feed', 'mine', 'event', 'profile'].includes(view.name) && !main.contains(document.activeElement)) versionLaden(v);
+}
 
 /* Demo-Leiste: Person wechseln und Zeit vorspulen */
 function demoBar() {
@@ -370,7 +413,7 @@ const acts = {
   async pushOn() { if (!await pushOn(api, lang)) toast(t('push_denied')); },
   async pushOff() { await pushOff(api); },
   pushLater() { try { localStorage.setItem('of-push-later', '1'); } catch {} },
-  async logout() { if (!api.demo) await pushOff(api).catch(() => {}); api.logout(); me = null; authMode = 'login'; after = ''; try { sessionStorage.removeItem('fs-entwurf'); } catch {} quiz = null; location.hash = ''; },
+  async logout() { if (!api.demo) await pushOff(api).catch(() => {}); api.logout(); vergessen(); me = null; authMode = 'login'; after = ''; try { sessionStorage.removeItem('fs-entwurf'); } catch {} quiz = null; location.hash = ''; },
   async join() { if (!me.rules) { after = 'e-' + view.id; location.hash = 'rules'; return true; } const e = view.e, free = !e.spontaneous && ms(e.starts) - api.now() > 864e5; if (!await ask(t('join_h'), free ? t('join_free', { t: when(ms(e.starts) - 864e5) }) : t('join_hard'), t('join'))) return true; await api.rpc('join_event', { event: e.id }); toast(t('joined')); },
   async wait(d) { if (d.v) { if (!me.rules) { after = 'e-' + view.id; location.hash = 'rules'; return true; } if (!await ask(t('wait_h'), t('wait_ask'), t('wait_btn'))) return true; } await api.rpc('wait', { event: view.id, yes: !!d.v }); },
   moveOk: () => api.rpc('move_ok', { event: view.id }),
@@ -408,7 +451,7 @@ const acts = {
   async report2(d) { await api.rpc('report', { event: view.id, person: d.p, reason: d.r }); dlg.close(); toast(t('report_ok')); },
   invite: () => api.rpc('admin_invite'), dismiss: d => api.rpc('admin_close', { report: +d.r, ban: false }),
   async ban(d) { if (!await ask(t('ban_h'), '', t('ban'))) return true; await api.rpc('admin_close', { report: +d.r, ban: true }); },
-  async del() { if (!await ask(t('del_h'), t('del_p'), t('del'))) return true; await api.rpc('delete_me'); if (api.deleted) await api.deleted(); else api.logout(); me = api.loggedIn() ? await api.rpc('me') : null; location.hash = ''; },
+  async del() { if (!await ask(t('del_h'), t('del_p'), t('del'))) return true; await api.rpc('delete_me'); if (api.deleted) await api.deleted(); else api.logout(); vergessen(); me = api.loggedIn() ? await api.rpc('me') : null; location.hash = ''; },
 };
 // Ohne Datum und Uhrzeit nicht absenden, sondern hinfuehren
 const entwurfZeit = () => { const s = entwurf().starts?.[0] || ''; return s && new Date(s) > api.now() + 36e5 ? s : ''; };
@@ -423,7 +466,14 @@ const forms = {
   async fb(f) { const os = /iPhone|iPad/.test(navigator.userAgent) ? 'iOS' : /Android/.test(navigator.userAgent) ? 'Android' : 'Desktop'; await api.rpc('feedback', { body: f.get('body'), page: `${location.hash || '#feed'}, ${look}, ${lang}, ${os} ${innerWidth}×${innerHeight}` }); dlg.close(); toast(t('fb_ok')); return true; },
   async create(f) { if (noTime(f)) return true; const id = await api.rpc('create_event', { category: f.get('category'), traits: f.getAll('traits'), district: f.get('district'), place: f.get('place'), starts: new Date(f.get('starts')).toISOString(), minutes: +f.get('minutes'), min_n: +f.get('min_n'), max_n: +f.get('max_n'), welcome: f.get('welcome'), fresh: !!f.get('fresh'), repeats: +f.get('repeats') }); try { sessionStorage.removeItem('fs-entwurf'); } catch {} location.hash = 'e-' + id; return true; },
   async checkin(f) { await checkin(view.id, f.get('code')); },
-  async say(f, el) { await api.rpc('say', { event: view.id, body: f.get('body'), relevant: !!f.get('relevant') }); el.reset(); ansEnde = true; await render(false); $('#say')?.focus(); return true; },
+  // Die eigene Nachricht steht sofort da; geht sie nicht raus, kommt der Text zurueck ins Feld
+  async say(f, el) {
+    const body = f.get('body'), rel = !!f.get('relevant'), id = view.id; if (!body.trim()) return true;
+    const x = document.createElement('div'); x.className = `msg geht ${rel ? 'rel' : 'me'}`; x.innerHTML = `<b>${time(api.now())}</b>${esc(body.trim())}`;
+    $('#chat').append(x); el.reset(); $('#say')?.focus(); scrollTo(0, 1e9);
+    try { await api.rpc('say', { event: id, body, relevant: rel }); } catch (e) { x.remove(); if (view.name === 'chat' && view.id === id && !$('#say').value) { $('#say').value = body; if ($('#rel')) $('#rel').checked = rel; } throw e; }
+    ansEnde = true; await render(false); return true;
+  },
   async profile(f) { me = await api.rpc('update_me', { interests: f.getAll('interests'), district: f.get('district') }); toast(t('saved')); },
 };
 let busy = false;
@@ -432,9 +482,9 @@ addEventListener('click', ev => { const b = ev.target.closest('[data-do]'); if (
   run(() => acts[a](b.dataset)).then(() => { if (/^av(Tab|Pick)$/.test(a)) $(a === 'avTab' ? `[data-do=avTab][data-n="${n}"]` : `[data-do=avPick][data-v="${v}"]`)?.focus({ preventScroll: true }); }); });
 addEventListener('submit', ev => { ev.preventDefault(); const el = ev.target; run(() => forms[el.dataset.form](new FormData(el), el)); });
 addEventListener('change', ev => { const x = ev.target;
-  if (x.name === 'lang') { setLang(x.value); render(); sync(); } if (x.name === 'look') { setLook(x.value); render(); }
+  if (x.name === 'lang') { setLang(x.value); vergessen(); render(); sync(); } if (x.name === 'look') { setLook(x.value); vergessen(); render(); }
   if (x.id === 'f-d') { filter.d = x.value; render(); } if (x.id === 'f-c') { filter.c = x.value; render(); }
-  if (x.id === 'd-who') run(async () => { api.become(x.value); av = null; me = await api.rpc('me'); if (view.name === 'chat') { location.hash = 'e-' + view.id; } });
+  if (x.id === 'd-who') run(async () => { api.become(x.value); vergessen(); av = null; me = await api.rpc('me'); if (view.name === 'chat') { location.hash = 'e-' + view.id; } });
   if (x.id === 'd-time' && x.value) { api.skipTo(+x.value); run(async () => { me = await api.rpc('me'); }).then(feiern); }
   if (x.id === 'n-min' && +x.value > +$('#n-max').value) $('#n-max').value = x.value; });
 addEventListener('input', ev => { if (ev.target.closest?.('form[data-form=create]')) merken(); });
@@ -444,7 +494,7 @@ async function pending() {
   const i = location.hash.match(/^#i-([\w-]{4,20})$/); if (i) { if (!me) { invite = i[1]; try { sessionStorage.setItem('of-inv', invite); } catch {} } history.replaceState(null, '', '#feed'); }
   const m = location.hash.match(/^#k-([0-9a-f-]{36})-(\d{6})$/); if (!m || !me || me.banned) return; try { await checkin(m[1], m[2]); } catch (e) { fail(e); } history.replaceState(null, '', '#e-' + m[1]); }
 addEventListener('hashchange', async () => { if (dlg.open) dlg.close(); await pending(); render(); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && api && !api.demo) { render(false); if (me && !me.banned) api.rpc('me').then(m => { me = m; feiern(); }).catch(() => {}); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && api && !api.demo) { still(); aktuell().catch(console.error); if (me && !me.banned) api.rpc('me').then(m => { me = m; feiern(); }).catch(() => {}); } });
 
 try {
   const slow = setTimeout(() => { if ($('#boot')) $('#boot').textContent = t('d_load'); }, 600);
@@ -452,6 +502,6 @@ try {
   for (const k of ['rpc', 'login', 'signup', 'forgot', 'reset']) { const f = api[k]; if (f) api[k] = (...a) => leise ? f(...a) : laden(f(...a)); }
   if (api.loggedIn()) me = await api.rpc('me').catch(e => { if (e.code !== 'no_login') throw e; authMode = 'login'; toast(t('e_no_login')); return null; });
   try { invite = sessionStorage.getItem('of-inv') || ''; } catch {}
-  await pending(); await render(); sync(); feiern(!api.demo); if (!api.demo && !NATIVE && !stand()) appMerken().catch(console.error);
+  await pending(); await render(); sync(); feiern(!api.demo); setInterval(() => aktuell().catch(console.error), 6e5); if (!api.demo && !NATIVE && !stand()) appMerken().catch(console.error);
   onOpen(u => { if (location.hash === u) render(); else location.hash = u; });
 } catch (e) { console.error(e); if ($('#boot')) $('#boot').textContent = t(e.code === 'offline' ? 'e_offline' : 'e_'); }

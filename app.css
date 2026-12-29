@@ -197,3 +197,6 @@ div.f{display:grid;gap:9px}
 /* Regeln einzeln lesen: der Knopf fuellt sich waehrend der Lesezeit */
 .lies .rule-ic{width:104px;justify-self:center}.lies>p:not(.soft){min-height:0;font-size:20px;line-height:1.5}
 .btn.lesen:disabled{--p:0;opacity:1;color:var(--ink);cursor:default;background:linear-gradient(90deg,var(--line) calc(var(--p)*100%),var(--card) 0)}
+/* Fluessig: Druckgefuehl, eigene Nachricht unterwegs, Tabs */
+.btn,.ev,#tabs a,.chip{transition:transform .12s ease,background-color .18s ease,opacity .18s ease}.btn:active,a.ev:active,#tabs a:active{transform:scale(.97)}.msg.geht{opacity:.6}a,button,label,select{touch-action:manipulation}
+/* Im Chat sitzt unten das Eingabefeld: Hinweise dort oben zeigen */body:has(#chat) #toast{bottom:auto;top:calc(84px + env(safe-area-inset-top))}

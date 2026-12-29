@@ -7,7 +7,7 @@ try:
  with sync_playwright() as p:
   b=p.chromium.launch()
   for w,h,lo,look in [(390,844,'de-DE','maus'),(320,568,'en-GB','mosh'),(844,390,'de-DE','kritzel'),(1280,800,'en-GB','plakat')]:
-   c=b.new_context(viewport={'width':w,'height':h},locale=lo,timezone_id='Europe/Berlin');c.add_init_script(f"localStorage.setItem('of-look','{look}');window.open=()=>null");g=c.new_page()
+   c=b.new_context(reduced_motion='reduce',viewport={'width':w,'height':h},locale=lo,timezone_id='Europe/Berlin');c.add_init_script(f"localStorage.setItem('of-look','{look}');window.open=()=>null");g=c.new_page()
    tr=[]
    def err(x): E.setdefault(x[:200],[]).append(tr[-4:])
    g.on('pageerror',lambda x:err('PAGE '+str(x)));g.on('console',lambda m:err('CON '+m.text) if m.type=='error' else None)

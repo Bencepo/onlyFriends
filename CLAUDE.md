@@ -19,6 +19,7 @@ App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die
 - Web-App ohne Build: `index.html`, `app.css`, `js/`. GitHub Pages veröffentlicht `main` unter https://bencepo.github.io/onlyFriends/. Jeder Push ist also live.
 - Datenbank: Supabase, Projekt siehe `js/config.js`. Tabellen im gesperrten Schema `app`, die App ruft nur Funktionen in `public` auf. `schema.txt` ist die Quelle, `supabase-setup.sql` muss inhaltsgleich mitgezogen werden.
 - Ein Cron-Job ruft alle 10 Minuten `app.settle()` und `app.remind()` auf. Benachrichtigungen verschickt die Edge Function `push`, Kalenderdatei und Kalender-Abo liefert `cal` (geheimer Schlüssel je Person, `verify_jwt` aus, weil Kalender-Apps sich nicht anmelden können).
+- **Live:** Die Trigger `signal` (`app.signal()`) melden über `realtime.send` nur „etwas ist neu“, nie Inhalte: Kanal `alle` für Treffen, `p-<Person>` für Chats. Die App lädt dann über die normalen Funktionen nach. Ohne Verbindung fragt sie wie früher regelmäßig nach (`nachfragen` in `js/app.js`). Neue Spalten, die andere sehen sollen, in die Trigger-Listen aufnehmen; `seen_at` und Ähnliches nie, sonst dreht sich das Nachladen im Kreis.
 - `?demo` startet eine Demo mit derselben Datenbanklogik im Browser und erfundenen Personen.
 - iOS: Capacitor 8 im Ordner `ios/`, GitHub Actions baut und startet die App im Simulator. Die App-ID lässt sich nach dem ersten Upload zu Apple nicht mehr ändern.
 
@@ -32,12 +33,14 @@ App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die
 | `js/api.js`, `js/demo.js` | Server und Demo |
 | `js/links.js` | Kartenlink und Kalenderdatei |
 | `js/when.js` | Auswahl von Datum und Uhrzeit |
+| `js/glatt.js` | gleicht die Seite nur dort an, wo sich etwas geändert hat, Seitenübergänge |
+| `js/live.js` | Live-Signale (Supabase Realtime) und stilles Übernehmen neuer App-Versionen |
 | `js/offline.js`, `sw.js` | eigene Treffen und App ohne Netz |
 
 ## So wird gearbeitet
 1. `npm install`, ändern, dann `npm run version-stamp` (Fingerabdruck gegen alten Browser-Cache) und `npm test`.
 2. Belastung prüfen: `node tools/belastung/last.mjs` (Datenbank mit bis zu 1.000 Leuten), `python3 tools/belastung/affe.py` (zufälliges Tippen), `python3 tools/belastung/faelle.py` (Funkloch, letzter Platz, lange Texte).
-3. Oberfläche prüfen: `python3 tools/klicktest/ui.py`, dazu `looks.py`, `avatar.py`, `rest.py`, `srv.py`, `push.py`, `offline.py`. Bilder landen in `/tmp/fs`. Braucht Python mit Playwright und Pillow. Danach die Bilder wirklich ansehen, auch Dunkelmodus und 320 px Breite.
+3. Oberfläche prüfen: `python3 tools/klicktest/ui.py`, dazu `looks.py`, `avatar.py`, `rest.py`, `srv.py`, `push.py`, `offline.py`, `live.py` (zwei Handys gleichzeitig). Bilder landen in `/tmp/fs`. Braucht Python mit Playwright und Pillow. Danach die Bilder wirklich ansehen, auch Dunkelmodus und 320 px Breite.
 4. Datenbank-Änderung: zuerst in `schema.txt` und `supabase-setup.sql` samt Test, dann als Migration live, dann erst die App pushen. Neue Funktionen in `app` für `public, anon, authenticated` sperren, neue in `public` nur für `authenticated` freigeben (Liste am Ende von `schema.txt`).
 5. Bilder und Icons neu erzeugen: `python3 tools/bilder/app-art.py`.
 

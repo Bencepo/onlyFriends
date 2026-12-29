@@ -24,7 +24,7 @@ function server() {
     }).finally(() => { refreshing = null; });
   };
   return {
-    loggedIn: () => !!s, now: () => Date.now(),
+    loggedIn: () => !!s, now: () => Date.now(), token: async () => token(),
     async rpc(fn, args = {}) {
       const r = await post('/rest/v1/rpc/' + fn, args, await token());
       if (r.status === 401) { keep(null); throw new ApiError('no_login'); }
