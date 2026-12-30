@@ -1,6 +1,6 @@
 // Looks: "maus" ist Standard. Die Wahl gilt pro Geraet. Reihenfolge = Anzeige.
 import art from './art.js';
-export const LOOKS = { maus: ['Mäusebande', 'Mice', '#2f3c86'], feuer: ['Lagerfeuer', 'Campfire', '#1f6f78'], kritzel: ['Kritzel', 'Doodles', '#5a2fc8'], plakat: ['Nachtplakat', 'Night poster', '#1a1030'], mosh: ['Moshpit', 'Mosh pit', '#6446ee'] };
+export const LOOKS = { maus: ['Mäusebande', 'Mice', '#2f3c86'], feuer: ['Lagerfeuer', 'Campfire', '#2f5f64'], kritzel: ['Kritzel', 'Doodles', '#51438f'], plakat: ['Nachtplakat', 'Night poster', '#221a35'], mosh: ['Moshpit', 'Mosh pit', '#623f68'] };
 let saved = null; try { saved = localStorage.getItem('of-look'); } catch {}
 export let look = saved in LOOKS ? saved : 'maus';
 export function setLook(l) {

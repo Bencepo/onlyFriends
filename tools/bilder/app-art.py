@@ -9,6 +9,14 @@ src=open('build.py').read().split('boards={};order=[]')[0].replace("/home/claude
 sc=open('build.py').read();sc=sc[sc.index("eyes=lambda x,y"):sc.index("C={'maus'")]
 exec(src+sc)
 exec(open('koepfe.py').read());SK['mosh']['bg']='#6446ee'
+# Alle Looks gedaempft: Entwurfsfarbe -> gezeigte Farbe
+RUHE={'feuer': {'#1f6f78': '#2f5f64', '#ffe08a': '#f2dba0', '#b5703c': '#b07f58', '#ff7a3d': '#e58f66', '#8fb8c9': '#9dbac4', '#d9d2c7': '#d9d2c7', '#164f5b': '#24494e', '#0d2b3e': '#1c3440', '#7a3b22': '#70493a', '#a5562b': '#94603f', '#ff8a1f': '#e89a55'},
+ 'kritzel': {'#5a2fc8': '#51438f', '#ffd23c': '#f2d27a', '#5cc8f2': '#94c9de', '#ff9a7f': '#eeaa96', '#c9a8ff': '#c9b8ea', '#8ee6b0': '#a9d9bb', '#ff7f5f': '#e69480'},
+ 'plakat': {'#1a1030': '#221a35', '#8f7bff': '#9a8fd0', '#ff77b7': '#e59bbd', '#ffe14a': '#efd980', '#5fe0c8': '#8fcfc1', '#ff9a5c': '#e9a980', '#7fb2ff': '#9fbbe6'},
+ 'mosh': {'#6446ee': '#623f68', '#c8ff2e': '#c6dc74', '#ff2e88': '#cf6a94', '#ff6fae': '#e396b6', '#9a80ff': '#a99bdc', '#ff9a3d': '#e8ab74', '#5fe0e8': '#92cdd2'}}
+def ruhe(k,x):
+    for a,b in RUHE.get(k,{}).items(): x=x.replace(a,b)
+    return x
 # Logo: drei Koepfe mit dem Kostuem des Looks. Reihe fuer Kopfzeile und Szenen, Dreieck fuer das App-Symbol
 SK['maus']['bg']='#2f3c86'
 WER=dict(maus=(0,1,2),feuer=(1,0,3),kritzel=(1,0,2),plakat=(0,1,2),mosh=(1,0,2))
@@ -54,12 +62,12 @@ sm=lambda s:re.sub(r'></(path|circle|rect|ellipse)>','/>',s).replace('\n','')
 out=[]
 S=lambda i,vb,x:out.append(f'<symbol id="{i}" viewBox="{vb}">{sm(x)}</symbol>')
 for k in SK:
-    for i in range(5): S(f'{k}{i}',HB,kopf(k,i));S(f'{k}{i}o',HB,kopf(k,i,True))
-    S(k+'Scene','0 0 390 298',inner(scene(k)));S(k+'Logo','-18 -14 276 158',SK[k]['logo'](9))
+    for i in range(5): S(f'{k}{i}',HB,ruhe(k,kopf(k,i)));S(f'{k}{i}o',HB,ruhe(k,kopf(k,i,True)))
+    S(k+'Scene','0 0 390 298',ruhe(k,inner(scene(k))));S(k+'Logo','-18 -14 276 158',ruhe(k,SK[k]['logo'](9)))
 open(A+'js/art.js','w').write("// Figuren (o = noch nicht ausgemalt), Szenen und Logos als Symbole, erzeugt aus den Design-Skizzen\nexport default `"+''.join(out)+"`;\n")
 base=dreieck('maus')
 T=lambda bg,x,s,tx,ty,r:f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="{r}" fill="{bg}"/><g transform="translate({tx} {ty}) scale({s})">{sm(x)}</g></svg>'
-def ic(k,r): return T(SK[k]['bg'],dreieck(k),.47,9.2,11.5 if k=='maus' else 14,r)
+def ic(k,r): return ruhe(k,T(SK[k]['bg'],dreieck(k),.47,9.2,11.5 if k=='maus' else 14,r))
 FF=''.join(f'@font-face{{font-family:"{n}";src:url(file://{A}vendor/{f}.woff2);font-weight:200 1000}}' for n,f in[('Bowlby','bowlby'),('Nunito','nunito')])
 with sync_playwright() as p:
     b=p.chromium.launch()

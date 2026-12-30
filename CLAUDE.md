@@ -46,7 +46,7 @@ App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die
 
 ## Gestaltung
 - Logo (seit 30.12.2026): drei Gesichter, damit es klar nach Gruppe und nicht nach Dating oder Paar aussieht. Als Dreieck im App-Symbol, als Reihe in Kopfzeile und Bildern, in jedem Look mit eigenem Kostüm. Nie wieder zwei verschmelzende Köpfe, auch nicht auf Karten oder in leeren Ansichten.
-- Farben sind bewusst gedämpft (Rückmeldung eines Testers: zu knallig). Kopf und Seite haben immer dieselbe Farbe, den Grund des Logos im jeweiligen Look. Standard ist „Mäusebande“ (ruhiges Blau).
+- Farben sind in allen fünf Looks bewusst gedämpft (Rückmeldung eines Testers: zu knallig); die Bilder dämpft `RUHE` in `tools/bilder/app-art.py`. Nur die Avatare bleiben kräftig. Kopf und Seite haben immer dieselbe Farbe, den Grund des Logos im jeweiligen Look. Standard ist „Mäusebande“ (ruhiges Blau).
 - Wen man noch nicht getroffen hat, sieht man nur als gestrichelten Umriss. Farbe kommt, sobald beide beim selben Treffen eingecheckt sind.
 - Bei größeren Änderungen am Aussehen zuerst Entwürfe zeigen.
 
