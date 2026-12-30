@@ -1,6 +1,6 @@
 # Former Strangers: Übergabe
 
-Stand 29.12.2026. Diese Datei ist der Einstieg für jede neue Sitzung. Bitte aktuell halten, wenn sich etwas Grundlegendes ändert. Das Repo ist öffentlich lesbar: keine Namen von Testern, keine Einladungscodes, keine Schlüssel eintragen.
+Stand 30.12.2026. Diese Datei ist der Einstieg für jede neue Sitzung. Bitte aktuell halten, wenn sich etwas Grundlegendes ändert. Das Repo ist öffentlich lesbar: keine Namen von Testern, keine Einladungscodes, keine Schlüssel eintragen.
 
 ## Worum es geht
 App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die neu in der Stadt sind oder Anschluss suchen. Kein Profiltext, kein Dating. Erfolg heißt: Fremde lernen sich kennen und treffen sich wieder. Ziel ist eine echte App, zuerst iOS, dann Android, angeboten von Ben als Privatperson. Der Name „Former Strangers“ ist entschieden (früher OnlyFriends, daher Repo- und Speichernamen).
@@ -45,8 +45,8 @@ App für echte Treffen in kleinen Gruppen in Hannover, vor allem für Leute, die
 5. Bilder und Icons neu erzeugen: `python3 tools/bilder/app-art.py`.
 
 ## Gestaltung
-- Logo A: zwei überlappende Kreise, jeder mit einem Auge, teilen sich ein Lächeln. Daraus kommt alles Weitere: Kreise, runde Knöpfe, Avatare als Logo-Köpfe.
-- Kopf und Seite haben immer dieselbe Farbe, den Grund des Logos im jeweiligen Look. Standard ist „Mäusebande“ (blau).
+- Logo (seit 30.12.2026): drei Gesichter, damit es klar nach Gruppe und nicht nach Dating oder Paar aussieht. Als Dreieck im App-Symbol, als Reihe in Kopfzeile und Bildern, in jedem Look mit eigenem Kostüm. Nie wieder zwei verschmelzende Köpfe, auch nicht auf Karten oder in leeren Ansichten.
+- Farben sind bewusst gedämpft (Rückmeldung eines Testers: zu knallig). Kopf und Seite haben immer dieselbe Farbe, den Grund des Logos im jeweiligen Look. Standard ist „Mäusebande“ (ruhiges Blau).
 - Wen man noch nicht getroffen hat, sieht man nur als gestrichelten Umriss. Farbe kommt, sobald beide beim selben Treffen eingecheckt sind.
 - Bei größeren Änderungen am Aussehen zuerst Entwürfe zeigen.
 
